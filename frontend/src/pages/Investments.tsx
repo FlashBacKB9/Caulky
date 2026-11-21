@@ -3,7 +3,7 @@ import { t } from '../utils/i18n'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getFunds, getSummary, createFund, updateFund, deleteFund, fetchFundPrice,
-  upsertPurchaseSupplement, deletePurchaseSupplement, fetchPurchasePrice,
+  upsertPurchaseSupplement, deletePurchaseSupplement, fetchPurchasePrice, reconcileFund,
   type InvestmentFund, type InvestmentPurchase,
 } from '../api/investments'
 import { getMovement } from '../api/movements'
@@ -13,7 +13,7 @@ import { getMovementTypes, type MovementType } from '../api/movementTypes'
 import { useCurrency } from '../hooks/useCurrency'
 import { useDateFormat } from '../hooks/useDateFormat'
 import MovementDetailModal from '../components/MovementDetailModal'
-import { TrendingUp, TrendingDown, Plus, Pencil, Trash2, X, Check, RefreshCw, ChevronDown, ChevronRight } from 'lucide-react'
+import { TrendingUp, TrendingDown, Plus, Pencil, Trash2, X, Check, RefreshCw, ChevronDown, ChevronRight, Clock, BadgeCheck, Scale } from 'lucide-react'
 
 const PALETTE = ['#6366f1','#8b5cf6','#ec4899','#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#3b82f6','#6b7280']
 
@@ -100,21 +100,27 @@ function FundForm({ movementTypes, initial, onSave, onCancel, isSaving }: {
   )
 }
 
-// ── Purchase row (with inline price/units editing) ────────────────────────────
+// ── Purchase row (with inline broker-units editing) ──────────────────────────
+
+const fmtNum = (n: number, d: number) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d })
 
 function PurchaseRow({ p, fund, fmt, onOpen }: { p: InvestmentPurchase; fund: InvestmentFund; fmt: (n: number) => string; onOpen: () => void }) {
   const qc = useQueryClient()
   const { fmtDate } = useDateFormat()
   const [editing, setEditing] = useState(false)
-  const [price, setPrice] = useState(String(p.price_at_purchase ?? ''))
   const [units, setUnits] = useState(String(p.units ?? ''))
+  const [fetchError, setFetchError] = useState<string | null>(null)
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['investment-funds'] })
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['investment-funds'] })
+    qc.invalidateQueries({ queryKey: ['investment-summary'] })
+  }
 
+  // Lo que se mete a mano son las participaciones del bróker; el precio sale solo
   const mutSave = useMutation({
     mutationFn: () => upsertPurchaseSupplement(p.movement_id, {
-      price_at_purchase: price ? parseFloat(price) : null,
-      units: units ? parseFloat(units) : null,
+      units: units ? parseFloat(units.replace(',', '.')) : null,
+      price_at_purchase: null,
     }),
     onSuccess: () => { invalidate(); setEditing(false) },
   })
@@ -127,37 +133,40 @@ function PurchaseRow({ p, fund, fmt, onOpen }: { p: InvestmentPurchase; fund: In
       setFetchError(msg ?? 'Error al obtener precio')
     },
   })
-  const [fetchError, setFetchError] = useState<string | null>(null)
 
   const mutClear = useMutation({
     mutationFn: () => deletePurchaseSupplement(p.movement_id),
     onSuccess: () => invalidate(),
   })
 
-  const currentVal = (p.price_at_purchase != null && fund.current_price != null)
-    ? p.amount_eur * (fund.current_price / p.price_at_purchase)
-    : (p.units && fund.current_price) ? p.units * fund.current_price : null
+  const estimated = p.price_source !== 'broker'
+  const approx = estimated ? '≈ ' : ''
+  const muted = estimated ? 'text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-200'
+  const sourceTitle = estimated ? t('invest.estimated') : t('invest.confirmed')
+
+  const currentVal = p.pending
+    ? p.amount_eur
+    : (p.units != null && fund.current_price != null) ? p.units * fund.current_price : null
   const gain = currentVal != null ? currentVal - p.amount_eur : null
-  const gainPct = (p.price_at_purchase != null && fund.current_price != null)
-    ? (fund.current_price - p.price_at_purchase) / p.price_at_purchase * 100
-    : null
+  const gainPct = gain != null && p.amount_eur > 0 ? gain / p.amount_eur * 100 : null
 
   if (editing) {
+    const u = parseFloat(units.replace(',', '.'))
+    const calcPrice = u > 0 ? p.amount_eur / u : null
     return (
       <tr className="bg-blue-50/30 dark:bg-blue-900/10">
         <td className="px-4 py-2 text-xs text-gray-500">{fmtDate(p.bank_date ?? p.date)}</td>
         <td className="px-3 py-2 text-right text-xs font-mono text-gray-600 dark:text-gray-400">{fmt(p.amount_eur)}</td>
-        <td className="px-3 py-2">
-          <input type="number" step="0.0001" value={price} onChange={e => setPrice(e.target.value)}
-            placeholder="precio"
+        <td className="px-3 py-2 text-right text-xs font-mono text-gray-400" title={t('invest.priceCalc')}>
+          {calcPrice != null ? `${fmtNum(calcPrice, 4)} €` : '—'}
+        </td>
+        <td className="px-3 py-2" colSpan={2}>
+          <label className="block text-[10px] text-gray-500 dark:text-gray-400 mb-0.5">{t('invest.brokerUnits')}</label>
+          <input type="text" inputMode="decimal" value={units} onChange={e => setUnits(e.target.value)} autoFocus
+            onKeyDown={e => { if (e.key === 'Enter') mutSave.mutate(); if (e.key === 'Escape') setEditing(false) }}
+            placeholder="0,000000"
             className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 rounded px-1.5 py-0.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-400" />
         </td>
-        <td className="px-3 py-2">
-          <input type="number" step="0.000001" value={units} onChange={e => setUnits(e.target.value)}
-            placeholder="auto"
-            className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 rounded px-1.5 py-0.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-400" />
-        </td>
-        <td className="px-3 py-2 text-right text-xs text-gray-300">—</td>
         <td className="px-3 py-2 text-right text-xs text-gray-300">—</td>
         <td className="px-2 py-2">
           <div className="flex items-center gap-0.5 justify-end">
@@ -173,45 +182,54 @@ function PurchaseRow({ p, fund, fmt, onOpen }: { p: InvestmentPurchase; fund: In
     <tr className="hover:bg-gray-50 dark:hover:bg-gray-800/40 text-gray-600 dark:text-gray-400 cursor-pointer" onClick={onOpen}>
       <td className="px-4 py-2 text-xs">{fmtDate(p.bank_date ?? p.date)}</td>
       <td className="px-3 py-2 text-right text-xs font-mono">{fmt(p.amount_eur)}</td>
-      <td className="px-3 py-2 text-right text-xs font-mono">
-        {p.price_at_purchase != null
-          ? <span>{p.price_at_purchase.toFixed(4)} €</span>
-          : fund.ticker
-            ? <div className="flex flex-col items-end gap-0.5">
-                <button onClick={() => { setFetchError(null); mutFetch.mutate() }} disabled={mutFetch.isPending}
-                  className="text-blue-400 hover:text-blue-600 flex items-center gap-1 ml-auto disabled:opacity-40">
-                  <RefreshCw className={`w-3 h-3 ${mutFetch.isPending ? 'animate-spin' : ''}`} />
-                  {t('invest.getPrice')}
-                </button>
-                {fetchError && <span className="text-red-400 text-xs max-w-28 text-right leading-tight">{fetchError}</span>}
-              </div>
-            : <span className="text-gray-300 dark:text-gray-600">—</span>
-        }
-      </td>
-      <td className="px-3 py-2 text-right text-xs font-mono">
-        {p.price_at_purchase != null
-          ? (p.amount_eur / p.price_at_purchase).toFixed(4)
-          : p.units != null ? p.units.toFixed(4) : '—'}
-      </td>
+      {p.pending ? (
+        <td className="px-3 py-2 text-right text-xs" colSpan={2} onClick={e => e.stopPropagation()}>
+          <div className="flex flex-col items-end gap-0.5">
+            <span title={t('invest.pendingHint')}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400">
+              <Clock className="w-3 h-3" />{t('invest.pending')}
+            </span>
+            {fund.ticker && (
+              <button onClick={() => { setFetchError(null); mutFetch.mutate() }} disabled={mutFetch.isPending}
+                className="text-blue-400 hover:text-blue-600 flex items-center gap-1 disabled:opacity-40">
+                <RefreshCw className={`w-3 h-3 ${mutFetch.isPending ? 'animate-spin' : ''}`} />
+                {t('invest.getPrice')}
+              </button>
+            )}
+            {fetchError && <span className="text-red-400 max-w-40 text-right leading-tight">{fetchError}</span>}
+          </div>
+        </td>
+      ) : <>
+        <td className={`px-3 py-2 text-right text-xs font-mono ${muted}`} title={sourceTitle}>
+          {p.price_at_purchase != null ? `${approx}${fmtNum(p.price_at_purchase, 4)} €` : '—'}
+        </td>
+        <td className={`px-3 py-2 text-right text-xs font-mono ${muted}`} title={sourceTitle}>
+          <span className="inline-flex items-center gap-1 justify-end">
+            {p.units != null ? `${approx}${fmtNum(p.units, 4)}` : '—'}
+            {!estimated && <BadgeCheck className="w-3 h-3 text-green-500" />}
+          </span>
+        </td>
+      </>}
       <td className="px-3 py-2 text-right text-xs font-mono">
         {currentVal != null
-          ? <span className={gain != null && gain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}>{fmt(currentVal)}</span>
+          ? <span className={p.pending ? 'text-gray-500 dark:text-gray-400' : gain != null && gain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}>{fmt(currentVal)}</span>
           : '—'
         }
       </td>
       <td className="px-3 py-2 text-right text-xs font-mono">
         {gainPct != null
-          ? <span className={gainPct >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}>
-              {gainPct >= 0 ? '+' : ''}{gainPct.toFixed(2)}%
+          ? <span className={p.pending ? 'text-gray-500 dark:text-gray-400' : gainPct >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}>
+              {gainPct > 0 ? '+' : ''}{fmtNum(gainPct, 2)}%
             </span>
           : '—'
         }
       </td>
       <td className="px-2 py-2" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-0.5 justify-end">
-          <button onClick={() => { setPrice(String(p.price_at_purchase ?? '')); setUnits(String(p.units ?? '')); setEditing(true) }}
+          <button onClick={() => { setUnits(p.units != null ? String(p.units) : ''); setEditing(true) }}
+            title={t('invest.brokerUnits')}
             className="p-1 text-gray-300 hover:text-gray-500 rounded"><Pencil className="w-3 h-3" /></button>
-          {(p.price_at_purchase != null || p.units != null) && (
+          {!p.pending && (
             <button onClick={() => mutClear.mutate()} disabled={mutClear.isPending}
               title={t('invest.clearPrice')}
               className="p-1 text-gray-300 hover:text-red-400 rounded"><X className="w-3 h-3" /></button>
@@ -219,6 +237,121 @@ function PurchaseRow({ p, fund, fmt, onOpen }: { p: InvestmentPurchase; fund: In
         </div>
       </td>
     </tr>
+  )
+}
+
+// ── Reconcile with broker ─────────────────────────────────────────────────────
+
+function ReconcilePanel({ fund, fmt, onClose }: { fund: InvestmentFund; fmt: (n: number) => string; onClose: () => void }) {
+  const qc = useQueryClient()
+  const { fmtDate } = useDateFormat()
+  const [input, setInput] = useState('')
+  const [done, setDone] = useState(false)
+  const brokerUnits = parseFloat(input.replace(',', '.'))
+  const valid = brokerUnits > 0
+
+  const mutPreview = useMutation({ mutationFn: () => reconcileFund(fund.id, brokerUnits, false), onSuccess: () => setDone(false) })
+  const mutApply = useMutation({
+    mutationFn: () => reconcileFund(fund.id, brokerUnits, true),
+    onSuccess: () => {
+      setDone(true)
+      qc.invalidateQueries({ queryKey: ['investment-funds'] })
+      qc.invalidateQueries({ queryKey: ['investment-summary'] })
+    },
+  })
+  const r = mutPreview.data
+  const fresh = r != null && Math.abs(r.broker_units - brokerUnits) < 1e-9
+  const matches = r != null && Math.abs(r.difference) < 5e-7
+  const errMsg = (e: unknown) => (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+
+  return (
+    <div className="mx-4 mb-3 p-3 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/40 space-y-2.5">
+      <div className="flex items-end gap-2 flex-wrap">
+        <div className="flex-1 min-w-48">
+          <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('invest.reconcileHint')}</label>
+          <input type="text" inputMode="decimal" value={input} autoFocus
+            onChange={e => { setInput(e.target.value); setDone(false) }}
+            onKeyDown={e => { if (e.key === 'Enter' && valid) mutPreview.mutate() }}
+            placeholder={fund.total_units != null ? fmtNum(fund.total_units, 4) : '0,0000'}
+            className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 rounded-lg px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-400" />
+        </div>
+        <button onClick={() => mutPreview.mutate()} disabled={!valid || mutPreview.isPending}
+          className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-white dark:hover:bg-gray-800 disabled:opacity-40">
+          {t('invest.reconcileCheck')}
+        </button>
+        <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-600"><X className="w-3.5 h-3.5" /></button>
+      </div>
+
+      {mutPreview.isError && <p className="text-xs text-red-500">{errMsg(mutPreview.error) ?? 'Error'}</p>}
+
+      {r && fresh && (
+        <>
+          <div className="grid grid-cols-3 gap-2 text-xs">
+            {[
+              [t('invest.reconcileCaulky'), fmtNum(r.caulky_units, 4), 'text-gray-700 dark:text-gray-200'],
+              [t('invest.reconcileBroker'), fmtNum(r.broker_units, 4), 'text-gray-700 dark:text-gray-200'],
+              [t('invest.reconcileDiff'), `${r.difference > 0 ? '+' : ''}${fmtNum(r.difference, 4)}`,
+                matches ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'],
+            ].map(([label, value, color]) => (
+              <div key={label} className="bg-white dark:bg-gray-900 rounded-lg px-3 py-2 border border-gray-100 dark:border-gray-800">
+                <p className="text-gray-400 dark:text-gray-500">{label}</p>
+                <p className={`font-mono font-semibold text-sm ${color}`}>{value}</p>
+              </div>
+            ))}
+          </div>
+
+          {r.pending_count > 0 && !done && (
+            <p className="text-xs text-amber-700 dark:text-amber-400">{t('invest.reconcilePending').replace('{n}', String(r.pending_count))}</p>
+          )}
+
+          {done ? (
+            <p className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1"><Check className="w-3.5 h-3.5" />{t('invest.reconcileDone')}</p>
+          ) : matches ? (
+            <p className="text-xs text-green-600 dark:text-green-400">{t('invest.reconcileMatch')}</p>
+          ) : r.lines.length === 0 ? (
+            <p className="text-xs text-gray-500">{r.estimated_units > 0 ? t('invest.reconcileTooLow') : t('invest.reconcileNone')}</p>
+          ) : (
+            <>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {t('invest.reconcileSpread').replace('{n}', String(r.lines.length))}
+                {r.confirmed_units > 0 && ' ' + t('invest.reconcileKeep').replace('{c}', fmtNum(r.confirmed_units, 4))}
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="text-gray-400 dark:text-gray-500">
+                    <tr>
+                      <th className="py-1 text-left font-normal">{t('common.date')}</th>
+                      <th className="py-1 text-right font-normal">{t('common.amount')}</th>
+                      <th className="py-1 text-right font-normal">{t('invest.colUnits')}</th>
+                      <th className="py-1 text-right font-normal">{t('invest.pricePerShare')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="font-mono text-gray-600 dark:text-gray-300">
+                    {r.lines.map(ln => (
+                      <tr key={ln.movement_id}>
+                        <td className="py-0.5 font-sans">{fmtDate(ln.date)}</td>
+                        <td className="py-0.5 text-right">{fmt(ln.amount_eur)}</td>
+                        <td className="py-0.5 text-right whitespace-nowrap">
+                          <span className="text-gray-400 line-through mr-1.5">{fmtNum(ln.units_before, 4)}</span>{fmtNum(ln.units_after, 4)}
+                        </td>
+                        <td className="py-0.5 text-right whitespace-nowrap">{fmtNum(ln.price_after, 4)} €</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {mutApply.isError && <p className="text-xs text-red-500">{errMsg(mutApply.error) ?? 'Error'}</p>}
+              <div className="flex justify-end">
+                <button onClick={() => mutApply.mutate()} disabled={mutApply.isPending}
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-100 disabled:opacity-40">
+                  {mutApply.isPending ? '...' : t('invest.reconcileApply')}
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 
@@ -234,6 +367,7 @@ function FundCard({ fund, movementTypes }: { fund: InvestmentFund; movementTypes
   const [priceInput, setPriceInput] = useState(String(fund.current_price ?? ''))
   const [valueInput, setValueInput] = useState(String(fund.current_value_override ?? ''))
   const [confirming, setConfirming] = useState(false)
+  const [reconciling, setReconciling] = useState(false)
   const [selectedMovementId, setSelectedMovementId] = useState<number | null>(null)
   const { data: selectedMovement } = useQuery({
     queryKey: ['movement', selectedMovementId],
@@ -241,7 +375,10 @@ function FundCard({ fund, movementTypes }: { fund: InvestmentFund; movementTypes
     enabled: selectedMovementId !== null,
   })
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['investment-funds'] })
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['investment-funds'] })
+    qc.invalidateQueries({ queryKey: ['investment-summary'] })
+  }
   const mutUpdate     = useMutation({ mutationFn: (p: Parameters<typeof updateFund>[1]) => updateFund(fund.id, p), onSuccess: invalidate })
   const mutDelete     = useMutation({ mutationFn: () => deleteFund(fund.id), onSuccess: invalidate })
   const mutFetchPrice = useMutation({ mutationFn: () => fetchFundPrice(fund.id), onSuccess: invalidate })
@@ -323,6 +460,12 @@ function FundCard({ fund, movementTypes }: { fund: InvestmentFund; movementTypes
                   <RefreshCw className={`w-3.5 h-3.5 ${mutFetchPrice.isPending ? 'animate-spin' : ''}`} />
                 </button>
               )}
+              {fund.purchases.length > 0 && (
+                <button onClick={() => { setReconciling(r => !r); setExpanded(true) }} title={t('invest.reconcile')}
+                  className={`p-1.5 rounded transition-colors ${reconciling ? 'text-blue-500' : 'text-gray-300 dark:text-gray-600 hover:text-blue-400'}`}>
+                  <Scale className="w-3.5 h-3.5" />
+                </button>
+              )}
               <button onClick={() => setEditing(true)} className="p-1.5 text-gray-300 dark:text-gray-600 hover:text-gray-500 rounded transition-colors">
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -369,10 +512,17 @@ function FundCard({ fund, movementTypes }: { fund: InvestmentFund; movementTypes
             )}
             {fund.total_units != null && (
               <span className="text-xs text-gray-400 dark:text-gray-500 ml-2">
-                {fund.total_units.toFixed(4)} {t('invest.units')}
+                {fmtNum(fund.total_units, 4)} {t('invest.units')}
+              </span>
+            )}
+            {fund.pending_invested > 0 && (
+              <span className="text-xs text-amber-600 dark:text-amber-400 ml-2 inline-flex items-center gap-1" title={t('invest.pendingHint')}>
+                <Clock className="w-3 h-3" />{t('invest.pendingSummary').replace('{x}', fmt(fund.pending_invested))}
               </span>
             )}
           </div>
+
+          {reconciling && <ReconcilePanel fund={fund} fmt={fmt} onClose={() => setReconciling(false)} />}
 
           {/* Expanded: purchases from movements */}
           {expanded && (
@@ -500,6 +650,11 @@ export default function Investments() {
             </div>
           ))}
         </div>
+      )}
+      {(summary?.pending_invested ?? 0) > 0 && (
+        <p className="-mt-2 text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1" title={t('invest.pendingHint')}>
+          <Clock className="w-3 h-3" />{t('invest.pendingSummary').replace('{x}', fmt(summary!.pending_invested!))}
+        </p>
       )}
 
       <div className="space-y-2">

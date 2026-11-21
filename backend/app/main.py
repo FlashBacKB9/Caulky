@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -29,7 +30,25 @@ async def lifespan(_app: FastAPI):
             await purge_old(db)
     except Exception as exc:  # una base sin la migración aplicada no debe impedir arrancar
         print(f"[audit] purge_old failed: {ascii(exc)}", flush=True)
+    price_task = asyncio.create_task(_pending_prices_loop())
     yield
+    price_task.cancel()
+
+
+async def _pending_prices_loop():
+    """Precio estimado de Yahoo para las compras de fondos pendientes: al arrancar y cada 12 h.
+    Las compras confirmadas con el bróker no se tocan."""
+    from app.routers.investments import fill_pending_prices
+    await asyncio.sleep(30)
+    while True:
+        try:
+            async with AsyncSessionLocal() as db:
+                n = await fill_pending_prices(db)
+            if n:
+                print(f"[investments] {n} compra(s) pendiente(s) con precio estimado", flush=True)
+        except Exception as exc:
+            print(f"[investments] fill_pending_prices failed: {ascii(exc)}", flush=True)
+        await asyncio.sleep(12 * 3600)
 
 
 async def require_registration_open(db=Depends(get_db)):

@@ -33,3 +33,6 @@ class InvestmentPurchase(Base):
     )
     price_at_purchase: Mapped[float | None] = mapped_column(Numeric(14, 4), nullable=True)
     units: Mapped[float | None] = mapped_column(Numeric(14, 6), nullable=True)
+    # "yahoo": precio estimado (cierre de Yahoo); "broker": confirmado a mano con el bróker.
+    # Las confirmadas no las toca ni la tarea automática ni el cuadre.
+    price_source: Mapped[str | None] = mapped_column(String(10), nullable=True)
