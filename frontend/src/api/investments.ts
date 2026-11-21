@@ -8,6 +8,8 @@ export interface InvestmentPurchase {
   notes: string | null
   price_at_purchase: number | null
   units: number | null
+  price_source: 'yahoo' | 'broker' | null   // yahoo = estimado, broker = confirmado
+  pending: boolean                          // sin participaciones: vale lo que costó
 }
 
 export interface InvestmentFund {
@@ -24,12 +26,14 @@ export interface InvestmentFund {
   current_value: number | null
   gain_eur: number | null
   gain_pct: number | null
+  pending_invested: number
   purchases: InvestmentPurchase[]
 }
 
 export interface InvestmentSummary {
   total_invested: number
   total_current_value: number | null
+  pending_invested?: number
   gain_eur: number | null
   gain_pct: number | null
 }
@@ -56,3 +60,26 @@ export const deletePurchaseSupplement = (movement_id: number) =>
 
 export const fetchPurchasePrice = (movement_id: number) =>
   api.post<InvestmentPurchase>(`/investments/purchases/${movement_id}/fetch-price`).then(r => r.data)
+
+export interface ReconcileLine {
+  movement_id: number
+  date: string
+  amount_eur: number
+  units_before: number
+  units_after: number
+  price_after: number
+}
+
+export interface ReconcileResult {
+  caulky_units: number
+  broker_units: number
+  difference: number
+  confirmed_units: number
+  estimated_units: number
+  pending_count: number
+  applied: boolean
+  lines: ReconcileLine[]
+}
+
+export const reconcileFund = (id: number, broker_units: number, apply = false) =>
+  api.post<ReconcileResult>(`/investments/funds/${id}/reconcile`, { broker_units, apply }).then(r => r.data)

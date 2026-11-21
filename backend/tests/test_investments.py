@@ -21,8 +21,8 @@ def _mv(id, money, *, d=date(2024, 1, 15)):
     return SimpleNamespace(id=id, money=money, date=d, bank_date=None, notes=None, name="Compra")
 
 
-def _sup(units, price=None):
-    return SimpleNamespace(units=units, price_at_purchase=price)
+def _sup(units, price=None, source="yahoo"):
+    return SimpleNamespace(units=units, price_at_purchase=price, price_source=source)
 
 
 # ── tests ─────────────────────────────────────────────────────────────────────
@@ -81,17 +81,19 @@ def test_no_price_and_no_override_gives_none_value():
     assert result.gain_pct is None
 
 
-def test_movements_without_units_excluded_from_gain():
-    """Only movements with tracked units count toward current_value; total_invested includes all."""
-    mv1 = _mv(1, 300)  # tracked
-    mv2 = _mv(2, 200)  # not tracked (no supplement)
+def test_pending_purchase_valued_at_cost():
+    """Una compra sin participaciones (pendiente) cuenta en el valor por lo que costó."""
+    mv1 = _mv(1, 300)  # con participaciones
+    mv2 = _mv(2, 200)  # pendiente (sin suplemento)
     sup1 = _sup(units=3.0, price=100.0)
     result = _compute_fund(_fund(current_price=120.0), [mv1, mv2], {1: sup1})
 
-    assert result.total_invested == pytest.approx(500.0)   # both movements
-    assert result.total_units == pytest.approx(3.0)         # only mv1
-    assert result.current_value == pytest.approx(360.0)     # 3 × 120
-    assert result.gain_eur == pytest.approx(60.0)           # 360 - 300 (tracked_invested)
+    assert result.total_invested == pytest.approx(500.0)
+    assert result.total_units == pytest.approx(3.0)
+    assert result.pending_invested == pytest.approx(200.0)
+    assert result.current_value == pytest.approx(560.0)     # 3 × 120 + 200 a coste
+    assert result.gain_eur == pytest.approx(60.0)
+    assert result.gain_pct == pytest.approx(12.0)
 
 
 def test_multiple_tracked_movements_sum_correctly():

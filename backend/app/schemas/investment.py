@@ -10,6 +10,8 @@ class PurchaseRead(BaseModel):
     notes: str | None
     price_at_purchase: float | None
     units: float | None
+    price_source: str | None = None   # "yahoo" (estimado) | "broker" (confirmado)
+    pending: bool = False             # pagada y sin participaciones: se valora a lo que costó
 
 
 class FundRead(BaseModel):
@@ -27,6 +29,7 @@ class FundRead(BaseModel):
     current_value: float | None
     gain_eur: float | None
     gain_pct: float | None
+    pending_invested: float = 0.0
     purchases: list[PurchaseRead]
 
     model_config = {"from_attributes": True}
@@ -53,3 +56,28 @@ class FundPatch(BaseModel):
 class PurchasePatch(BaseModel):
     price_at_purchase: float | None = None
     units: float | None = None
+
+
+class ReconcileBody(BaseModel):
+    broker_units: float
+    apply: bool = False
+
+
+class ReconcileLine(BaseModel):
+    movement_id: int
+    date: Date
+    amount_eur: float
+    units_before: float
+    units_after: float
+    price_after: float
+
+
+class ReconcileRead(BaseModel):
+    caulky_units: float
+    broker_units: float
+    difference: float
+    confirmed_units: float
+    estimated_units: float
+    pending_count: int
+    applied: bool
+    lines: list[ReconcileLine]
