@@ -1,26 +1,28 @@
 import { describe, test, expect } from 'vitest'
 import {
-  computeChartData, applyCumulative, buildMonthSeries, mvMonthKey,
-  type ChartDef, type ComputedSeries,
+  computeChartData, applyCumulative, buildMonthSeries, mvMonthKey, normalizeChartDef,
+  type CustomChartDef, type ComputedSeries,
 } from '../utils/chartData'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function mv(id: number, overrides: {
   dinero?: number; date?: string
-  movement_type_id?: number; account_id?: number
+  movement_type_id?: number; account_id?: number; is_transfer?: boolean
 } = {}) {
   return {
     id, name: 'mv', money: overrides.dinero ?? 100, dinero: overrides.dinero ?? 100,
     date: overrides.date ?? '2024-01-15',
-    movement_type_id: overrides.movement_type_id ?? 1,
+    movement_type_id: 'movement_type_id' in overrides ? overrides.movement_type_id : 1,
     account_id: overrides.account_id ?? undefined,
+    is_transfer: overrides.is_transfer,
     paid: true, no_count: false, is_shared: false, label: '', color: '', files: [],
   }
 }
 
-function def(overrides: Partial<ChartDef> = {}): ChartDef {
+function def(overrides: Partial<CustomChartDef> = {}): CustomChartDef {
   return {
+    id: 'c1', title: 'Gráfico', colSpan: 2, filter: { combinator: 'and', conditions: [] },
     sign: 'expense', xAxis: 'month', splitBy: 'none',
     metric: 'sum', defaultDisplay: 'bar', defaultColor: '#3b82f6',
     overrides: [], year: 2024,
@@ -30,13 +32,13 @@ function def(overrides: Partial<ChartDef> = {}): ChartDef {
 
 const GROUPS  = { 10: { name: 'Alimentación', color: '#ef4444' }, 20: { name: 'Ocio', color: '#8b5cf6' } }
 const TYPES   = { 1: { name: 'Supermercado', color: '#f97316' }, 2: { name: 'Cine', color: '#a855f7' } }
-const ACCOUNTS = { 5: { name: 'Cuenta Principal', color: '#10b981' } }
+const ACCOUNTS = { 5: { name: 'Cuenta Principal', color: '#10b981', is_main: true } }
 const TYPE_TO_GROUP = { 1: 10, 2: 20 }
 
 // ── computeChartData – splitBy=none ──────────────────────────────────────────
 
 describe('computeChartData – splitBy=none', () => {
-  test('xAxis=none: single total bucket, value is abs(dinero)', () => {
+  test('xAxis=none: un solo total, con el gasto en positivo', () => {
     const { data, series } = computeChartData(
       def({ xAxis: 'none', splitBy: 'none' }),
       [mv(1, { dinero: -200 }), mv(2, { dinero: -150 })],
@@ -48,33 +50,27 @@ describe('computeChartData – splitBy=none', () => {
     expect(series[0].key).toBe('__total__')
   })
 
-  test('xAxis=month: one column per month key, value abs(dinero)', () => {
+  test('xAxis=month: una columna por mes', () => {
     const { data } = computeChartData(
       def({ xAxis: 'month', splitBy: 'none', year: 2024 }),
       [mv(1, { dinero: -100, date: '2024-01-10' }), mv(2, { dinero: -50, date: '2024-02-15' })],
       {}, {}, {}, {},
     )
-    // year=2024 → months 0..current; our test values are in Jan(0) and Feb(1)
-    expect(data.find(r => r['__total__'] !== undefined && r.x === 'Jan'
-      || (data.indexOf(r) === 0))![0 as unknown as '__total__'] ?? data[0]['__total__']).toBeDefined()
+    expect(data).toHaveLength(12)
     expect(data[0]['__total__']).toBe(100)
     expect(data[1]['__total__']).toBe(50)
   })
 
-  test('xAxis=year: groups by year', () => {
+  test('xAxis=year: una columna por año, sin huecos', () => {
     const { data } = computeChartData(
       def({ xAxis: 'year', splitBy: 'none' }),
-      [mv(1, { dinero: -100, date: '2023-06-01' }), mv(2, { dinero: -200, date: '2024-03-01' })],
+      [mv(1, { dinero: -100, date: '2022-06-01' }), mv(2, { dinero: -200, date: '2024-03-01' })],
       {}, {}, {}, {},
     )
-    expect(data).toHaveLength(2)
-    expect(data[0].x).toBe('2023')
-    expect(data[0]['__total__']).toBe(100)
-    expect(data[1].x).toBe('2024')
-    expect(data[1]['__total__']).toBe(200)
+    expect(data.map(r => [r.x, r['__total__']])).toEqual([['2022', 100], ['2023', 0], ['2024', 200]])
   })
 
-  test('metric=count: counts occurrences instead of summing dinero', () => {
+  test('metric=count: cuenta movimientos en vez de sumar', () => {
     const { data } = computeChartData(
       def({ xAxis: 'none', metric: 'count' }),
       [mv(1, { dinero: -500 }), mv(2, { dinero: -300 })],
@@ -83,31 +79,19 @@ describe('computeChartData – splitBy=none', () => {
     expect(data[0].value).toBe(2)
   })
 
-  test('tFn receives correct key for sign=expense', () => {
-    const seen: string[] = []
-    computeChartData(
-      def({ xAxis: 'none', splitBy: 'none', sign: 'expense' }),
-      [mv(1)], {}, {}, {}, {},
-      key => { seen.push(key); return key },
-    )
-    expect(seen).toContain('charts.expense')
-  })
-
-  test('tFn receives correct key for sign=income', () => {
-    const seen: string[] = []
-    computeChartData(
-      def({ xAxis: 'none', splitBy: 'none', sign: 'income' }),
-      [mv(1)], {}, {}, {}, {},
-      key => { seen.push(key); return key },
-    )
-    expect(seen).toContain('charts.income')
+  test('el nombre del total sale de tFn según el signo', () => {
+    const label = (sign: CustomChartDef['sign']) =>
+      computeChartData(def({ xAxis: 'none', sign }), [mv(1)], {}, {}, {}, {}).series[0].label
+    expect(label('expense')).toBe('charts.expense')
+    expect(label('income')).toBe('charts.income')
+    expect(label('all')).toBe('common.total')
   })
 })
 
 // ── computeChartData – splitBy=group ─────────────────────────────────────────
 
 describe('computeChartData – splitBy=group', () => {
-  test('xAxis=none: sums per group, sorts descending', () => {
+  test('xAxis=none: suma por categoría, de mayor a menor', () => {
     const mvs = [
       mv(1, { dinero: -100, movement_type_id: 1 }), // group 10
       mv(2, { dinero: -200, movement_type_id: 1 }), // group 10 → total 300
@@ -124,20 +108,33 @@ describe('computeChartData – splitBy=group', () => {
     expect(series.map(s => s.label)).toContain('Alimentación')
   })
 
-  test('movements with no group mapping are excluded (null key)', () => {
+  test('los movimientos sin categoría van a la serie «Sin categoría»', () => {
     const mvs = [
-      mv(1, { dinero: -100, movement_type_id: 1 }), // group 10
-      mv(2, { dinero: -200, movement_type_id: 99 }), // no group → excluded
+      mv(1, { dinero: -100, movement_type_id: 1 }),  // group 10
+      mv(2, { dinero: -200, movement_type_id: 99 }), // sin grupo
     ]
     const { data } = computeChartData(
       def({ xAxis: 'none', splitBy: 'group' }),
       mvs, TYPE_TO_GROUP, GROUPS, TYPES, ACCOUNTS,
     )
-    expect(data).toHaveLength(1)
-    expect(data[0].name).toBe('Alimentación')
+    expect(data.map(d => [d.name, d.value])).toEqual([['analysis.noCategory', 200], ['Alimentación', 100]])
   })
 
-  test('xAxis=month: groups appear as separate series keys per month', () => {
+  test('una transferencia sin tipo no cuenta como gasto «Sin categoría»', () => {
+    const mvs = [
+      mv(1, { dinero: -100, movement_type_id: 1 }),
+      mv(2, { dinero: -1000, movement_type_id: undefined, is_transfer: true }),
+    ]
+    for (const splitBy of ['group', 'type'] as const) {
+      const { data } = computeChartData(def({ xAxis: 'none', splitBy }), mvs, TYPE_TO_GROUP, GROUPS, TYPES, ACCOUNTS)
+      expect(data).toHaveLength(1)
+      expect(data[0].value).toBe(100)
+    }
+    const total = computeChartData(def({ xAxis: 'none', splitBy: 'none' }), mvs, TYPE_TO_GROUP, GROUPS, TYPES, ACCOUNTS)
+    expect(total.data[0].value).toBe(1100)
+  })
+
+  test('xAxis=month: cada categoría es una serie', () => {
     const mvs = [
       mv(1, { dinero: -100, date: '2024-01-10', movement_type_id: 1 }), // group 10, Jan
       mv(2, { dinero: -50,  date: '2024-01-20', movement_type_id: 2 }), // group 20, Jan
@@ -152,24 +149,25 @@ describe('computeChartData – splitBy=group', () => {
     expect(series).toHaveLength(2)
   })
 
-  test('color comes from group, not override', () => {
-    const { series } = computeChartData(
-      def({ xAxis: 'none', splitBy: 'group' }),
-      [mv(1, { dinero: -100, movement_type_id: 1 })],
-      TYPE_TO_GROUP, GROUPS, TYPES, ACCOUNTS,
-    )
-    expect(series[0].color).toBe('#ef4444')
+  test('el color sale de la categoría salvo que se elija otro para la serie', () => {
+    const mvs = [mv(1, { dinero: -100, movement_type_id: 1 })]
+    const run = (overrides: CustomChartDef['overrides']) =>
+      computeChartData(def({ xAxis: 'none', splitBy: 'group', overrides }), mvs, TYPE_TO_GROUP, GROUPS, TYPES, ACCOUNTS).series[0]
+    expect(run([]).color).toBe('#ef4444')
+    expect(run([{ key: '10', color: '#00ff00' }]).color).toBe('#00ff00')
+    // Override antiguo (lleva label): el color y el nombre copiados no se usan
+    const old = run([{ key: '10', color: '#00ff00', label: 'Nombre viejo' }])
+    expect(old.color).toBe('#ef4444')
+    expect(old.label).toBe('Alimentación')
   })
 })
 
-// ── Devoluciones: neteo con signo antes del abs() final ──────────────────────
+// ── Devoluciones ─────────────────────────────────────────────────────────────
 
 describe('computeChartData – las devoluciones netean el gasto', () => {
   test('splitBy=none: gasto 250 + devolución 125 → 125 (no 375)', () => {
-    // Un gasto de 250 € (dinero -250) y una devolución de 125 € (dinero +125)
-    // del mismo tipo deben dar un gasto neto de 125, no la suma de absolutos.
     const { data } = computeChartData(
-      def({ xAxis: 'none', splitBy: 'none', sign: 'all' }),
+      def({ xAxis: 'none', splitBy: 'none' }),
       [mv(1, { dinero: -250 }), mv(2, { dinero: 125 })],
       {}, {}, {}, {},
     )
@@ -178,7 +176,7 @@ describe('computeChartData – las devoluciones netean el gasto', () => {
 
   test('splitBy=group: el neteo ocurre dentro del mismo grupo', () => {
     const { data } = computeChartData(
-      def({ xAxis: 'none', splitBy: 'group', sign: 'all' }),
+      def({ xAxis: 'none', splitBy: 'group' }),
       [mv(1, { dinero: -250, movement_type_id: 1 }), mv(2, { dinero: 125, movement_type_id: 1 })],
       TYPE_TO_GROUP, GROUPS, TYPES, ACCOUNTS,
     )
@@ -189,7 +187,7 @@ describe('computeChartData – las devoluciones netean el gasto', () => {
 
   test('xAxis=month: neteo dentro del mismo mes y grupo', () => {
     const { data } = computeChartData(
-      def({ xAxis: 'month', splitBy: 'group', year: 2024, sign: 'all' }),
+      def({ xAxis: 'month', splitBy: 'group', year: 2024 }),
       [
         mv(1, { dinero: -250, date: '2024-07-05', movement_type_id: 1 }),
         mv(2, { dinero: 125,  date: '2024-07-20', movement_type_id: 1 }),
@@ -199,12 +197,44 @@ describe('computeChartData – las devoluciones netean el gasto', () => {
     // Año pasado → 12 columnas; julio = índice 6
     expect(data[6]['10']).toBe(125)
   })
+
+  test('con «todos» el neto conserva su signo y el sector usa el tamaño', () => {
+    const { data } = computeChartData(
+      def({ xAxis: 'none', splitBy: 'none', sign: 'all' }),
+      [mv(1, { dinero: -250 }), mv(2, { dinero: 125 })],
+      {}, {}, {}, {},
+    )
+    expect(data[0].value).toBe(-125)
+    expect(data[0].size).toBe(125)
+  })
+})
+
+// ── Recuento y cuentas ───────────────────────────────────────────────────────
+
+describe('computeChartData – recuento y series por cuenta', () => {
+  test('recuento: un movimiento dividido cuenta una vez por serie', () => {
+    const { data } = computeChartData(
+      def({ xAxis: 'none', splitBy: 'group', metric: 'count' }),
+      [mv(1, { dinero: -30, movement_type_id: 1 }), mv(1, { dinero: -10, movement_type_id: 1 }), mv(1, { dinero: -5, movement_type_id: 2 })],
+      TYPE_TO_GROUP, GROUPS, TYPES, ACCOUNTS,
+    )
+    expect(data.map(d => d.value)).toEqual([1, 1])
+  })
+
+  test('por cuenta: sin cuenta va a la principal', () => {
+    const { series } = computeChartData(
+      def({ xAxis: 'none', splitBy: 'account' }),
+      [mv(1, { dinero: -30 }), mv(2, { dinero: -10, account_id: 5 })],
+      TYPE_TO_GROUP, GROUPS, TYPES, ACCOUNTS,
+    )
+    expect(series.map(s => s.key)).toEqual(['5'])
+  })
 })
 
 // ── computeChartData – splitBy=type ──────────────────────────────────────────
 
 describe('computeChartData – splitBy=type', () => {
-  test('splits by type id and uses type name/color', () => {
+  test('una serie por subtipo, con su nombre y su color', () => {
     const mvs = [
       mv(1, { dinero: -100, movement_type_id: 1 }),
       mv(2, { dinero: -200, movement_type_id: 2 }),
@@ -222,7 +252,7 @@ describe('computeChartData – splitBy=type', () => {
 // ── computeChartData – overrides ─────────────────────────────────────────────
 
 describe('computeChartData – series overrides', () => {
-  test('override label replaces default label', () => {
+  test('el nombre copiado en overrides antiguos no se usa', () => {
     const { series } = computeChartData(
       def({
         xAxis: 'none', splitBy: 'none',
@@ -230,10 +260,10 @@ describe('computeChartData – series overrides', () => {
       }),
       [mv(1)], {}, {}, {}, {},
     )
-    expect(series[0].label).toBe('Mi Total')
+    expect(series[0].label).toBe('charts.expense')
   })
 
-  test('override color replaces default for non-group/type splitBy', () => {
+  test('sin desglose o por cuenta, el color del override manda', () => {
     const { series } = computeChartData(
       def({
         xAxis: 'none', splitBy: 'none',
@@ -244,15 +274,36 @@ describe('computeChartData – series overrides', () => {
     expect(series[0].color).toBe('#ff0000')
   })
 
-  test('cumulative flag is propagated to series', () => {
+  test('el acumulativo llega a la serie', () => {
     const { series } = computeChartData(
       def({
         xAxis: 'none', splitBy: 'none',
-        overrides: [{ key: '__total__', label: '', display: 'bar', color: '#aaa', cumulative: true }],
+        overrides: [{ key: '__total__', display: 'bar', color: '#aaa', cumulative: true }],
       }),
       [mv(1)], {}, {}, {}, {},
     )
     expect(series[0].cumulative).toBe(true)
+  })
+})
+
+// ── Definiciones guardadas ───────────────────────────────────────────────────
+
+describe('normalizeChartDef', () => {
+  test('modo de tarjeta guardado con los botones ocultos: pasa a ser el tipo del gráfico', () => {
+    const out = normalizeChartDef(def({
+      displayMode: 'line',
+      overrides: [{ key: '10', display: 'bar', color: '#ff0000' }, { key: '20', display: 'hidden' }],
+    }))
+    expect(out.displayMode).toBeNull()
+    expect(out.defaultDisplay).toBe('line')
+    expect(out.overrides).toEqual([{ key: '10', display: undefined, color: '#ff0000' }, { key: '20', display: 'hidden' }])
+  })
+
+  test('con los botones visibles o sin eje no se toca', () => {
+    const shown = def({ displayMode: 'line', showModeButtons: true })
+    expect(normalizeChartDef(shown)).toBe(shown)
+    const noAxis = def({ displayMode: 'line', xAxis: 'none', defaultDisplay: 'donut' })
+    expect(normalizeChartDef(noAxis)).toBe(noAxis)
   })
 })
 
@@ -302,16 +353,16 @@ describe('buildMonthSeries', () => {
   const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
 
   test('year=2024 past year: returns 12 months (Jan–Dec, keys 0–11)', () => {
-    const result = buildMonthSeries([], 2024, 2025, MONTHS)
+    const result = buildMonthSeries([], 2024, MONTHS)
     expect(result).toHaveLength(12)
     expect(result[0]).toEqual({ key: '0', label: 'Ene' })
     expect(result[11]).toEqual({ key: '11', label: 'Dic' })
   })
 
-  test('year=null: derives months from movement dates', () => {
+  test('year=null: del primer al último mes con movimientos, sin huecos', () => {
     const mvs = [{ date: '2023-03-01' }, { date: '2023-05-15' }, { date: '2023-03-20' }]
-    const result = buildMonthSeries(mvs, null, 2024, MONTHS)
-    expect(result.map(r => r.key)).toEqual(['2023-03', '2023-05'])
+    const result = buildMonthSeries(mvs, null, MONTHS)
+    expect(result.map(r => r.key)).toEqual(['2023-03', '2023-04', '2023-05'])
   })
 })
 

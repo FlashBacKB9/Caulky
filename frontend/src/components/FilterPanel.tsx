@@ -57,12 +57,13 @@ function matchCond(
     }
     case 'amount': {
       const v = parseFloat(c.value)
-      if (c.op === 'eq')  return m.dinero === v
-      if (c.op === 'neq') return m.dinero !== v
-      if (c.op === 'gt')  return m.dinero > v
-      if (c.op === 'gte') return m.dinero >= v
-      if (c.op === 'lt')  return m.dinero < v
-      if (c.op === 'lte') return m.dinero <= v
+      const d = m.dinero_total ?? m.dinero
+      if (c.op === 'eq')  return d === v
+      if (c.op === 'neq') return d !== v
+      if (c.op === 'gt')  return d > v
+      if (c.op === 'gte') return d >= v
+      if (c.op === 'lt')  return d < v
+      if (c.op === 'lte') return d <= v
       return true
     }
     case 'date':
