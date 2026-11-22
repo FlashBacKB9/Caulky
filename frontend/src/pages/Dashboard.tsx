@@ -21,7 +21,7 @@ import { t, getMonthNames } from '../utils/i18n'
 import {
   useDashboardConfig, DEFAULT_DASHBOARD_CONFIG, type DashboardWidget,
 } from '../hooks/useDashboardConfig'
-import { applyAdvancedFilter, type AdvancedFilter } from '../components/FilterPanel'
+import { applyAdvancedFilter } from '../components/FilterPanel'
 import {
   readBudgets as readBudgetsCanon, getCurrentPeriod, calcSpending,
   type Budget, type BudgetPeriodType,
@@ -36,6 +36,9 @@ import {
   XAxis, YAxis, Tooltip, Legend, CartesianGrid, ReferenceArea, ReferenceLine,
 } from 'recharts'
 import { expandSplits } from '../utils/splits'
+import {
+  computeChartData, applyCumulative, countable, isIncomeMv, chartYear, cardDisplayMode, normalizeChartDef, type CustomChartDef,
+} from '../utils/chartData'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -602,22 +605,8 @@ function writeBudgets(b: Budget[]) { syncPref('spendly-budgets', JSON.stringify(
 
 // ── Custom chart support ──────────────────────────────────────────────────────
 
-interface CustomChartDef {
-  id: string; title: string; colSpan: number; year: number | null
-  filter: AdvancedFilter; sign: 'all' | 'expense' | 'income'
-  xAxis: 'month' | 'year' | 'none'; splitBy: 'none' | 'group' | 'type' | 'account'
-  metric: 'sum' | 'count'; defaultDisplay: 'bar' | 'line' | 'area' | 'donut' | 'pie'
-  defaultColor: string
-  overrides: { key: string; display: 'bar' | 'line' | 'area' | 'hidden'; color: string; label: string; stacked?: boolean }[]
-  yMax?: number; lineType?: 'monotone' | 'linear'; height?: number
-  dataSource?: 'movements' | 'accounts'; displayMode?: 'bar' | 'line' | 'area' | null
-}
-interface ComputedSeries {
-  key: string; label: string; color: string; display: 'bar' | 'line' | 'area' | 'hidden'; stacked: boolean
-}
-
 function readCustomCharts(): CustomChartDef[] {
-  try { return JSON.parse(localStorage.getItem('spendly-custom-charts-v2') ?? '[]') } catch { return [] }
+  try { return (JSON.parse(localStorage.getItem('spendly-custom-charts-v2') ?? '[]') as CustomChartDef[]).map(normalizeChartDef) } catch { return [] }
 }
 
 function buildMonthSeriesD(movements: Movement[], year: number | null) {
@@ -645,61 +634,6 @@ function groupSmallSlices(
   const small = nonZero.filter(d => Math.abs(d.value) / total <  minPct)
   if (small.length < 2) return nonZero
   return [...big, { name: 'Otros', value: small.reduce((s, d) => s + d.value, 0), color: '#9ca3af' }]
-}
-
-function computeChartData(
-  def: CustomChartDef, movements: Movement[],
-  typeToGroup: Record<number, number>, groupById: Record<number, ApiGroup>,
-  typeById: Record<number, MovementType>, accountById: Record<number, Account>,
-): { data: Record<string, unknown>[]; series: ComputedSeries[] } {
-  const overrideMap = Object.fromEntries(def.overrides.map(o => [o.key, o]))
-  function seriesKey(mv: Movement): string | null {
-    if (def.splitBy === 'none')    return '__total__'
-    if (def.splitBy === 'group')   { const g = typeToGroup[mv.movement_type_id ?? -1]; return g ? String(g) : null }
-    if (def.splitBy === 'type')    return mv.movement_type_id ? String(mv.movement_type_id) : null
-    return mv.account_id ? String(mv.account_id) : null
-  }
-  function baseInfo(key: string): { label: string; color: string } {
-    if (key === '__total__') return { label: def.sign === 'expense' ? t('charts.expense') : def.sign === 'income' ? t('charts.income') : t('common.total'), color: def.defaultColor }
-    if (def.splitBy === 'group') return { label: groupById[+key]?.name ?? '?', color: groupById[+key]?.color ?? '#6b7280' }
-    if (def.splitBy === 'type')  return { label: typeById[+key]?.name ?? '?', color: typeById[+key]?.color ?? '#6b7280' }
-    return                             { label: accountById[+key]?.name ?? '?', color: accountById[+key]?.color ?? '#6b7280' }
-  }
-  function makeSeries(key: string): ComputedSeries {
-    const info = baseInfo(key); const ov = overrideMap[key]
-    const fallback = (def.defaultDisplay === 'donut' || def.defaultDisplay === 'pie') ? 'bar' : def.defaultDisplay
-    const liveColor = (def.splitBy === 'group' || def.splitBy === 'type') ? info.color : (ov?.color ?? info.color)
-    return { key, label: ov?.label ?? info.label, color: liveColor, display: ov?.display ?? fallback, stacked: ov?.stacked ?? false }
-  }
-  // Sumar con signo para que las devoluciones (dinero de signo opuesto) se cancelen
-  // dentro de su categoría; el valor final se hace abs() al agregar (igual que Charts.tsx).
-  const val = (mv: Movement) => def.metric === 'count' ? 1 : mv.dinero
-  const keyOrder: string[] = []; const keySeen = new Set<string>()
-  for (const mv of movements) { const k = seriesKey(mv); if (k && !keySeen.has(k)) { keySeen.add(k); keyOrder.push(k) } }
-  if (def.xAxis === 'none') {
-    const byKey: Record<string, number> = {}
-    for (const mv of movements) { const k = seriesKey(mv); if (k) byKey[k] = (byKey[k] ?? 0) + val(mv) }
-    const data = keyOrder.map(key => {
-      const info = baseInfo(key); const ov = overrideMap[key]
-      const liveColor = (def.splitBy === 'group' || def.splitBy === 'type') ? info.color : (ov?.color ?? info.color)
-      return { name: ov?.label ?? info.label, value: Math.abs(byKey[key] ?? 0), color: liveColor }
-    }).sort((a, b) => (b.value as number) - (a.value as number))
-    return { data, series: keyOrder.map(makeSeries) }
-  }
-  const isYear = def.xAxis === 'year'
-  const xBuckets = isYear
-    ? [...new Set(movements.map(mv => mv.date.slice(0, 4)))].sort().map(y => ({ key: y, label: y }))
-    : buildMonthSeriesD(movements, def.year)
-  const byBucket: Record<string, Record<string, number>> = {}
-  for (const { key } of xBuckets) byBucket[key] = {}
-  for (const mv of movements) {
-    const bucket = isYear ? mv.date.slice(0, 4) : mvMonthKeyD(mv, def.year)
-    const k = seriesKey(mv)
-    if (!k || !byBucket[bucket]) continue
-    byBucket[bucket][k] = (byBucket[bucket][k] ?? 0) + val(mv)
-  }
-  const data = xBuckets.map(({ key, label }) => ({ x: label, ...Object.fromEntries(keyOrder.map(k => [k, Math.abs(byBucket[key]?.[k] ?? 0)])) }))
-  return { data, series: keyOrder.map(makeSeries) }
 }
 
 // ── DashboardBuiltinChart ─────────────────────────────────────────────────────
@@ -929,7 +863,7 @@ function DashboardCustomChart({ def, apiGroups, types, accounts, height, period,
   const curYear  = selDate.year
   const curMonth = selDate.month
 
-  const fetchYear = period === 'month' ? selDate.year : def.year
+  const fetchYear = period === 'month' ? selDate.year : chartYear(def)
   const { data: allMovements = [] } = useQuery({
     queryKey: ['movements', fetchYear],
     queryFn: () => getMovements(fetchYear !== null ? { year: fetchYear } : undefined),
@@ -968,27 +902,30 @@ function DashboardCustomChart({ def, apiGroups, types, accounts, height, period,
     if (period === 'month') {
       const ym = `${curYear}-${String(curMonth + 1).padStart(2, '0')}`
       mvs = mvs.filter(m => m.date.startsWith(ym))
-    } else if (period === 'year' && def.year === null) {
+    } else if (fetchYear === null) {
       mvs = mvs.filter(m => m.date.startsWith(String(curYear)))
     }
-    const f = applyAdvancedFilter(mvs, def.filter, typeToGroup)
-    return def.sign === 'all' ? f : f.filter(mv => def.sign === 'expense' ? mv.dinero < 0 : mv.dinero > 0)
-  }, [allMovements, period, def, typeToGroup, curYear, curMonth])
+    const f = applyAdvancedFilter(countable(mvs, def.filter), def.filter, typeToGroup)
+    return def.sign === 'all' ? f : f.filter(mv => mv.dinero !== 0 && isIncomeMv(mv, typeToGroup, groupById) === (def.sign === 'income'))
+  }, [allMovements, period, fetchYear, def, typeToGroup, groupById, curYear, curMonth])
 
-  const { data: chartData, series } = useMemo(
-    () => computeChartData(def, movements, typeToGroup, groupById, typeById, accountById),
+  const { data: rawChartData, series } = useMemo(
+    () => computeChartData(def, movements, typeToGroup, groupById, typeById, accountById, t, MONTHS_SHORT),
     [def, movements, typeToGroup, groupById, typeById, accountById]
   )
+  const chartData = applyCumulative(rawChartData, series)
+  const keepSign  = def.metric !== 'count' && def.sign === 'all'
 
   const visible  = series.filter(s => s.display !== 'hidden')
   const lt       = def.lineType ?? 'monotone'
   const mFmtK    = def.metric === 'count' ? (v: number) => String(Math.round(v)) : fmtK
 
   if (def.xAxis === 'none') {
-    const d = chartData as { name: string; value: number; color: string }[]
+    const d = chartData as { name: string; value: number; size: number; color: string }[]
     if (!d.length) return <div className="flex items-center justify-center text-gray-300 text-sm" style={{ height }}>{t('dashboard.noData')}</div>
     if (def.defaultDisplay === 'donut' || def.defaultDisplay === 'pie') {
-      const pieData = groupSmallSlices(d)
+      // Un sector no admite negativos: se pinta el tamaño y se descarta lo que no llega a gasto
+      const pieData = groupSmallSlices(d.filter(x => x.size > 0).map(x => ({ name: x.name, value: x.size, color: x.color })))
       return (
         <ResponsiveContainer width="100%" height={height}>
           <PieChart>
@@ -1016,14 +953,14 @@ function DashboardCustomChart({ def, apiGroups, types, accounts, height, period,
   }
 
   if (!visible.length) return <div className="flex items-center justify-center text-gray-300 text-sm" style={{ height }}>{t('dashboard.noData')}</div>
-  const dm = def.displayMode ?? null
+  const dm = cardDisplayMode(def)
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ComposedChart data={chartData}>
+      <ComposedChart data={chartData} stackOffset="sign">
         <CartesianGrid strokeDasharray="3 3" stroke={GRID_CLR} vertical={false}/>
         <XAxis dataKey="x" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false}/>
         <YAxis tickFormatter={mFmtK} tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} width={52}
-          domain={def.yMax != null ? [0, def.yMax] : undefined}/>
+          domain={def.yMax != null ? [keepSign ? 'auto' : 0, def.yMax] : undefined}/>
         <Tooltip content={<ChartTooltip />}/>
         <ReferenceLine y={0} stroke={GRID_CLR} strokeWidth={1} />
         {visible.length > 1 && <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }}/>}

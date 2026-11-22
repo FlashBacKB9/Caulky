@@ -20,6 +20,7 @@ export function expandSplits(movements: Movement[]): Movement[] {
         movement_type_id: s.movement_type_id,
         money: s.money,
         dinero: mv.dinero * r,
+        dinero_total: mv.dinero,
         my_share: mv.my_share != null ? mv.my_share * r : mv.my_share,
         splits: [],
       })

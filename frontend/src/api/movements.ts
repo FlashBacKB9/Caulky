@@ -34,6 +34,8 @@ export interface Movement {
   shared_between?: number
   my_share?: number
   dinero: number
+  /** Solo en las partes de expandSplits: el dinero del movimiento entero. */
+  dinero_total?: number
   label: string
   color: string
   files: MovementFile[]

@@ -20,7 +20,7 @@ export interface RestoreOptions {
 
 const LS_MAP: Record<keyof Pick<RestoreOptions, 'dashboard' | 'charts' | 'budgets' | 'appearance' | 'tablePrefs'>, string[]> = {
   dashboard:  ['spendly-dashboard-config'],
-  charts:     ['spendly-custom-charts-v2', 'spendly-hidden-builtins', 'spendly-hidden-customs', 'spendly-builtin-cfg', 'spendly-builtin-order'],
+  charts:     ['spendly-custom-charts-v2', 'spendly-hidden-builtins', 'spendly-hidden-customs', 'spendly-builtin-cfg', 'spendly-builtin-order', 'spendly-charts-layout-v1'],
   budgets:    ['spendly-budgets'],
   appearance: ['theme', 'spendly-currency', 'spendly-date-format', 'caulky-show-investments'],
   tablePrefs: ['movements-filter-favorites', 'movements-widths', 'movements-col-order', 'kanban-group-order', 'movements-day-order'],
