@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { expandSplits } from '../utils/splits'
 import {
-  CUR_YEAR, CUR_MONTH, NONE_KEY, NONE_COLOR, cardDisplayMode, chartYear, normalizeChartDef,
+  CUR_YEAR, CUR_MONTH, NONE_KEY, NONE_COLOR, cardDisplayMode, chartYear, normalizeChartDef, keepsSign,
   monthCutoff, buildMonthSeries as buildMonthSeriesBase, mvMonthKey, countable, isIncomeMv, computeChartData, applyCumulative,
   type XAxisType, type SplitByType, type SignType, type MetricType, type SeriesOverride, type CustomChartDef, type ComputedSeries,
 } from '../utils/chartData'
@@ -87,7 +87,7 @@ function newCustomChart(): CustomChartDef {
     id: genId(), title: t('charts.newTitle'), colSpan: 2, year: CUR_YEAR,
     filter: EMPTY_FILTER, sign: 'expense', xAxis: 'month', splitBy: 'none',
     metric: 'sum', defaultDisplay: 'bar', defaultColor: '#3b82f6', overrides: [],
-    dataSource: 'movements',
+    dataSource: 'movements', absolute: false,
   }
 }
 function effectiveColSpan(def: CustomChartDef) { return def.colSpan ?? (def.wide ? 4 : 2) }
@@ -802,7 +802,7 @@ function CustomChartCard({ def, chartH, onUpdate, onDelete, onHide, onEdit, allY
   const mFmt  = isCount ? (v: number) => String(Math.round(v)) : fmt
   const mFmtK = isCount ? (v: number) => String(Math.round(v)) : fmtK
   const tt = (p: unknown) => <CT {...(p as Parameters<typeof CT>[0])} fmt={mFmt}/>
-  const keepSign = !isCount && def.sign==='all'
+  const keepSign = keepsSign(def)
 
   // permVisible = not permanently hidden via overrides (X button in builder)
   // visible     = also exclude locally toggled series (legend click)
@@ -1051,7 +1051,7 @@ function ChartBuilderScreen({ def, onUpdate, onSave, onCancel, allYears, groups,
   const mFmt  = isCount ? (v: number) => String(Math.round(v)) : fmt
   const mFmtK = isCount ? (v: number) => String(Math.round(v)) : fmtK
   const tt = (p: unknown) => <CT {...(p as Parameters<typeof CT>[0])} fmt={mFmt}/>
-  const keepSign = !isCount && def.sign==='all'
+  const keepSign = keepsSign(def)
   // Lo que pinta la vista previa: el modo elegido en la tarjeta manda sobre el tipo de cada serie
   const cardMode = isAccounts ? null : cardDisplayMode(def)
   const shownDisplay = (s: ComputedSeries) => s.display==='hidden' ? s.display : cardMode ?? s.display
@@ -1205,6 +1205,12 @@ function ChartBuilderScreen({ def, onUpdate, onSave, onCancel, allYears, groups,
                 <option value="sum">{t('charts.metricSum')}</option>
                 <option value="count">{t('charts.metricCount')}</option>
               </select>
+              {def.sign==='all' && def.metric!=='count' && (
+                <label className="flex items-center gap-2 text-[11px] text-gray-500 cursor-pointer pt-1">
+                  <input type="checkbox" checked={def.absolute!==false} onChange={e=>upd({ absolute:e.target.checked })} className="w-3.5 h-3.5 rounded accent-blue-500"/>
+                  {t('charts.absoluteValues')}
+                </label>
+              )}
             </>)}
           </div>
 
