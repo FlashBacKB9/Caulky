@@ -30,6 +30,9 @@ export interface CustomChartDef {
   dataSource?: 'movements' | 'accounts'
   noneAxisPeriod?: 'year' | 'month'
   period?: 'current_year' | 'current_month'
+  // Con «todos», pintar cada valor en positivo (ingresos y gastos del mismo lado). Sin el campo
+  // (gráficos guardados antes de existir la opción) vale true, que era como se pintaban.
+  absolute?: boolean
 }
 export interface ComputedSeries {
   key: string; label: string; color: string; display: 'bar' | 'line' | 'area' | 'hidden'; stacked: boolean; cumulative: boolean
@@ -50,6 +53,10 @@ export function overrideColor(ov: SeriesOverride | undefined, byAccount: boolean
 // Modo elegido con los botones de la tarjeta: solo manda mientras esos botones se ven
 export function cardDisplayMode(def: CustomChartDef) {
   return def.showModeButtons && def.xAxis !== 'none' ? def.displayMode ?? null : null
+}
+// Con «todos» el neto conserva su signo (puede ir por debajo del cero), salvo con valores en positivo
+export function keepsSign(def: CustomChartDef) {
+  return def.metric !== 'count' && def.sign === 'all' && def.absolute === false
 }
 // En vista por año no hay selector de periodo: se enseñan todos los años
 export function chartYear(def: CustomChartDef) {
@@ -153,9 +160,10 @@ export function computeChartData(
     if (counted.has(id)) return 0
     counted.add(id); return 1
   }
-  // Los gastos se pintan en positivo; con «todos» el neto conserva su signo
-  const keepSign = def.metric !== 'count' && def.sign === 'all'
-  const norm = (v: number) => def.metric !== 'count' && def.sign === 'expense' ? 0 - v : v
+  // Los gastos se pintan en positivo; con «todos» el neto conserva su signo, salvo con valores en positivo
+  const keepSign = keepsSign(def)
+  const absolute = def.metric !== 'count' && def.sign === 'all' && !keepSign
+  const norm = (v: number) => absolute ? Math.abs(v) : def.metric !== 'count' && def.sign === 'expense' ? 0 - v : v
 
   // Collect unique keys in appearance order
   const keyOrder: string[] = []; const keySeen = new Set<string>()

@@ -198,14 +198,37 @@ describe('computeChartData – las devoluciones netean el gasto', () => {
     expect(data[6]['10']).toBe(125)
   })
 
-  test('con «todos» el neto conserva su signo y el sector usa el tamaño', () => {
+  test('con «todos» sin valores en positivo el neto conserva su signo y el sector usa el tamaño', () => {
     const { data } = computeChartData(
-      def({ xAxis: 'none', splitBy: 'none', sign: 'all' }),
+      def({ xAxis: 'none', splitBy: 'none', sign: 'all', absolute: false }),
       [mv(1, { dinero: -250 }), mv(2, { dinero: 125 })],
       {}, {}, {}, {},
     )
     expect(data[0].value).toBe(-125)
     expect(data[0].size).toBe(125)
+  })
+})
+
+describe('computeChartData – valores en positivo con «todos»', () => {
+  const GROUPS_IE = { 10: { name: 'Alimentación', color: '#ef4444' }, 30: { name: 'Ingreso', color: '#22c55e' } }
+  const T2G = { 1: 10, 3: 30 }
+  const mvs = [
+    mv(1, { dinero: -400, date: '2024-03-10', movement_type_id: 1 }),
+    mv(2, { dinero: 1500, date: '2024-03-28', movement_type_id: 3 }),
+  ]
+
+  test('los gráficos guardados sin la opción siguen pintando ingresos y gastos en positivo', () => {
+    const { data } = computeChartData(def({ sign: 'all', splitBy: 'group' }), mvs, T2G, GROUPS_IE, TYPES, ACCOUNTS)
+    expect(data[2]['10']).toBe(400)
+    expect(data[2]['30']).toBe(1500)
+    const none = computeChartData(def({ sign: 'all', splitBy: 'group', xAxis: 'none' }), mvs, T2G, GROUPS_IE, TYPES, ACCOUNTS)
+    expect(none.data.map(d => [d.name, d.value])).toEqual([['Ingreso', 1500], ['Alimentación', 400]])
+  })
+
+  test('con la opción desmarcada el gasto va por debajo del cero', () => {
+    const { data } = computeChartData(def({ sign: 'all', splitBy: 'group', absolute: false }), mvs, T2G, GROUPS_IE, TYPES, ACCOUNTS)
+    expect(data[2]['10']).toBe(-400)
+    expect(data[2]['30']).toBe(1500)
   })
 })
 

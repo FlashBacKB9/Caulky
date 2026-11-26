@@ -37,7 +37,7 @@ import {
 } from 'recharts'
 import { expandSplits } from '../utils/splits'
 import {
-  computeChartData, applyCumulative, countable, isIncomeMv, chartYear, cardDisplayMode, normalizeChartDef, type CustomChartDef,
+  computeChartData, applyCumulative, countable, isIncomeMv, chartYear, cardDisplayMode, normalizeChartDef, keepsSign, type CustomChartDef,
 } from '../utils/chartData'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -914,7 +914,7 @@ function DashboardCustomChart({ def, apiGroups, types, accounts, height, period,
     [def, movements, typeToGroup, groupById, typeById, accountById]
   )
   const chartData = applyCumulative(rawChartData, series)
-  const keepSign  = def.metric !== 'count' && def.sign === 'all'
+  const keepSign  = keepsSign(def)
 
   const visible  = series.filter(s => s.display !== 'hidden')
   const lt       = def.lineType ?? 'monotone'
