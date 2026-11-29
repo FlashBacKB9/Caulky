@@ -27,6 +27,8 @@ class AccountRead(BaseModel):
     credit_last_cycle_end: datetime.date | None = None
     # Crédito disponible: tope + saldo (el saldo de una tarjeta es la deuda, en negativo)
     credit_available: float | None = None
+    # Cuenta «sin repartir» de un tipo que reparte entre huchas
+    hucha_pool: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -91,3 +93,26 @@ class CreditChargeCreate(BaseModel):
 
 class AccountsReorder(BaseModel):
     ids: list[int]
+
+
+class HuchaMoveItem(BaseModel):
+    from_account_id: int
+    to_account_id: int
+    money: float
+    note: str | None = None
+
+
+class HuchaMovesCreate(BaseModel):
+    date: datetime.date | None = None
+    items: list[HuchaMoveItem]
+
+
+class HuchaMoveRead(BaseModel):
+    id: int
+    date: datetime.date
+    from_account_id: int
+    to_account_id: int
+    money: float
+    note: str | None = None
+
+    model_config = {"from_attributes": True}

@@ -45,10 +45,15 @@ export function accountDelta(mv: Movement, persp: AccountPerspective | null): nu
   }
   if (mv.account_id === persp.accountId) return mv.dinero
   if (persp.isMain && mv.account_id == null) return mv.dinero
+  // Reparto entre huchas: a cada hucha le llega su parte; a la cuenta «sin repartir», el resto
+  const part = mv.huchas?.find(h => h.account_id === persp.accountId)
+  if (part) return part.money
   // Tipo vinculado: el backend calcula el saldo de estas cuentas sumando `money` en crudo
   // (accounts.py, rama de linked_account_id), así que aquí se usa el mismo criterio. Con un
   // subtipo del grupo Ahorro coincide con -dinero, pero si está en el grupo Ingreso no.
-  if (mv.movement_type_id != null && persp.linkedTypeIds.has(mv.movement_type_id)) return mv.money
+  if (mv.movement_type_id != null && persp.linkedTypeIds.has(mv.movement_type_id)) {
+    return Math.round((mv.money - (mv.huchas ?? []).reduce((acc, h) => acc + h.money, 0)) * 100) / 100
+  }
   return null
 }
 
@@ -68,7 +73,12 @@ export function balanceDelta(mv: Movement, persp: AccountPerspective | null): nu
  * pero en pantalla debe verse lo que sale de la cuenta pagadora.
  */
 export function displayAmount(mv: Movement): number {
-  return mv.credit_cycle_end ? -Math.abs(mv.money) : mv.dinero
+  return mv.credit_cycle_end || isPlainTransfer(mv) ? -Math.abs(mv.money) : mv.dinero
+}
+
+/** Traspaso sin tipo (p. ej. entre huchas): no es gasto ni ingreso, solo cambia de cuenta. */
+function isPlainTransfer(mv: Movement): boolean {
+  return !!mv.is_transfer && mv.movement_type_id == null
 }
 
 /**
@@ -77,7 +87,7 @@ export function displayAmount(mv: Movement): number {
  * sí se ve como entrada o salida.
  */
 export function isNeutralSettlement(mv: Movement, persp: AccountPerspective | null): boolean {
-  return !!mv.credit_cycle_end && accountDelta(mv, persp) === null
+  return (!!mv.credit_cycle_end || isPlainTransfer(mv)) && accountDelta(mv, persp) === null
 }
 
 /** Importe a mostrar en un listado: desde la cuenta activa si aplica, si no el global. */

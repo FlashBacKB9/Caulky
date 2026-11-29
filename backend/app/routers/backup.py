@@ -19,6 +19,8 @@ from app.models.investment import InvestmentFund, InvestmentPurchase
 from app.models.movement import Movement
 from app.models.movement_file import MovementFile
 from app.models.movement_split import MovementSplit
+from app.models.movement_hucha import MovementHucha
+from app.models.hucha_move import HuchaMove
 from app.models.movement_type import MovementType
 from app.models.real_account import RealAccount, real_account_accounts
 from app.models.template import MovementTemplate as TemplateModel
@@ -34,7 +36,7 @@ _is_sqlite = settings.DATABASE_URL.startswith("sqlite")
 def _clean(obj) -> dict[str, Any]:
     result = {}
     for k, v in obj.__dict__.items():
-        if k.startswith("_") or k == "splits":
+        if k.startswith("_") or k in ("splits", "huchas"):
             continue
         if isinstance(v, datetime.datetime):
             result[k] = v.isoformat()
@@ -114,6 +116,7 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
         )).scalars().all()
     prefs = (await db.execute(select(UserPreference).where(UserPreference.user_id == uid))).scalars().all()
     real_accs = (await db.execute(select(RealAccount).where(RealAccount.user_id == uid).order_by(RealAccount.id))).scalars().all()
+    hucha_moves = (await db.execute(select(HuchaMove).where(HuchaMove.user_id == uid).order_by(HuchaMove.id))).scalars().all()
 
     return {
         "version": "2",
@@ -123,7 +126,8 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
             "accounts":             [_clean(a) for a in accounts],
             "types":                [_clean(t) for t in types],
             "movements": [
-                {**_clean(m), "splits": [{"movement_type_id": s.movement_type_id, "money": float(s.money)} for s in m.splits]}
+                {**_clean(m), "splits": [{"movement_type_id": s.movement_type_id, "money": float(s.money)} for s in m.splits],
+                 "huchas": [{"account_id": h.account_id, "money": float(h.money)} for h in m.huchas]}
                 for m in movements
             ],
             "investment_funds":     [_clean(f) for f in inv_funds],
@@ -134,6 +138,11 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
                 {"name": r.name, "entity_name": r.entity_name, "account_number": r.account_number,
                  "color": r.color, "linked_account_ids": [a.id for a in r.linked_accounts]}
                 for r in real_accs
+            ],
+            "hucha_moves": [
+                {"date": str(h.date), "from_account_id": h.from_account_id, "to_account_id": h.to_account_id,
+                 "money": float(h.money), "note": h.note}
+                for h in hucha_moves
             ],
         },
     }
@@ -176,6 +185,7 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
             if mv_ids2:
                 await db.execute(sa_delete(MovementFile).where(MovementFile.movement_id.in_(mv_ids2)))
                 await db.execute(sa_delete(MovementSplit).where(MovementSplit.movement_id.in_(mv_ids2)))
+                await db.execute(sa_delete(MovementHucha).where(MovementHucha.movement_id.in_(mv_ids2)))
             await db.execute(sa_delete(Movement).where(Movement.user_id == uid))
         if rt or ra or rg:
             await db.execute(sa_delete(MovementType).where(MovementType.user_id == uid))
@@ -184,6 +194,7 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
             ra_ids = select(RealAccount.id).where(RealAccount.user_id == uid)
             await db.execute(sa_delete(real_account_accounts).where(real_account_accounts.c.real_account_id.in_(ra_ids)))
             await db.execute(sa_delete(RealAccount).where(RealAccount.user_id == uid))
+            await db.execute(sa_delete(HuchaMove).where(HuchaMove.user_id == uid))
             await db.execute(sa_delete(Account).where(Account.user_id == uid))
         if rg:
             await db.execute(sa_delete(IncomeExpenseGroup).where(IncomeExpenseGroup.user_id == uid))
@@ -238,6 +249,16 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
                         {"real_account_id": real.id, "account_id": aid} for aid in new_ids
                     ])
 
+        if ra:
+            # Dinero movido entre huchas (va con las cuentas, no con los movimientos)
+            for h in payload.db.get("hucha_moves") or []:
+                src = await remap(Account, account_id_map, h.get("from_account_id"))
+                dst = await remap(Account, account_id_map, h.get("to_account_id"))
+                if src is not None and dst is not None:
+                    db.add(HuchaMove(user_id=uid, date=_parse_date(h.get("date")), from_account_id=src,
+                                     to_account_id=dst, money=h["money"], note=h.get("note")))
+            await db.flush()
+
         if rt:
             pending = []
             for t in payload.db.get("types", []):
@@ -254,7 +275,7 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
 
         if rm:
             pending = []
-            _mv_skip = {"user_id", "files", "id", "splits"}
+            _mv_skip = {"user_id", "files", "id", "splits", "huchas"}
             for m in payload.db.get("movements", []):
                 d = {k: v for k, v in m.items() if k not in _mv_skip}
                 split_types = [await remap(MovementType, type_id_map, s["movement_type_id"]) for s in m.get("splits") or []]
@@ -262,6 +283,11 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
                     MovementSplit(movement_type_id=tid, money=s["money"])
                     for tid, s in zip(split_types, m.get("splits") or []) if tid is not None
                 ]
+                d["huchas"] = []
+                for h in m.get("huchas") or []:
+                    hid = await remap(Account, account_id_map, h["account_id"])
+                    if hid is not None:
+                        d["huchas"].append(MovementHucha(account_id=hid, money=h["money"]))
                 d["date"]      = _parse_date(d.get("date"))
                 d["bank_date"] = _parse_date(d.get("bank_date"))
                 for k in ("credit_cycle_end", "credit_cycle_start"):
@@ -385,12 +411,14 @@ async def reset_system(db: AsyncSession = Depends(get_db), user: User = Depends(
         await db.execute(sa_delete(InvestmentPurchase).where(InvestmentPurchase.movement_id.in_(mv_ids)))
         await db.execute(sa_delete(MovementFile).where(MovementFile.movement_id.in_(mv_ids)))
         await db.execute(sa_delete(MovementSplit).where(MovementSplit.movement_id.in_(mv_ids)))
+        await db.execute(sa_delete(MovementHucha).where(MovementHucha.movement_id.in_(mv_ids)))
     await db.execute(sa_delete(InvestmentFund).where(InvestmentFund.user_id == uid))
     await db.execute(sa_delete(Movement).where(Movement.user_id == uid))
     await db.execute(sa_delete(MovementType).where(MovementType.user_id == uid))
     ra_ids = select(RealAccount.id).where(RealAccount.user_id == uid)
     await db.execute(sa_delete(real_account_accounts).where(real_account_accounts.c.real_account_id.in_(ra_ids)))
     await db.execute(sa_delete(RealAccount).where(RealAccount.user_id == uid))
+    await db.execute(sa_delete(HuchaMove).where(HuchaMove.user_id == uid))
     await db.execute(sa_delete(Account).where(Account.user_id == uid))
     await db.execute(sa_delete(IncomeExpenseGroup).where(IncomeExpenseGroup.user_id == uid))
     await db.execute(sa_delete(TemplateModel).where(TemplateModel.user_id == uid))

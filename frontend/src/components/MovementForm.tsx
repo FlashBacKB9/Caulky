@@ -3,7 +3,9 @@ import { t } from '../utils/i18n'
 import { useSharedMovements } from '../hooks/useSharedMovements'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getMovementTypes, type MovementType } from '../api/movementTypes'
-import { createMovement, type MovementSplit } from '../api/movements'
+import { createMovement, type MovementHucha, type MovementSplit } from '../api/movements'
+import { HuchaSplitField } from './HuchaSplit'
+import { poolForType } from '../utils/huchas'
 import SplitCategoryModal, { SplitSummary } from './SplitCategoryModal'
 import { MULTI_TYPE, mainSplitType } from '../utils/splits'
 import { getAccountsSummary } from '../api/accounts'
@@ -204,7 +206,10 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
     paid: true, no_count: false, notes: '',
     is_shared: false, shared_between: '2', my_share: '',
     splits: (initialValues?.splits ?? []) as MovementSplit[],
+    // Reparto entre huchas; mientras no se toque sigue al reparto por defecto
+    huchas: [] as MovementHucha[], huchasManual: false,
   })
+  const [huchasOk, setHuchasOk] = useState(true)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
 
   // ── Categoría múltiple ───────────────────────────────────────────────────────
@@ -283,6 +288,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
         bank_date: form.bank_date || undefined,
         movement_type_id: form.movement_type_id ? parseInt(form.movement_type_id) : undefined,
         splits: !form.is_transfer && form.splits.length > 1 ? form.splits : undefined,
+        huchas: !form.is_transfer && !form.splits.length && poolForType(form.movement_type_id, types, accounts) ? form.huchas : undefined,
         account_id: form.account_id ? parseInt(form.account_id) : undefined,
         is_transfer: form.is_transfer,
         from_account_id: form.is_transfer && form.from_account_id ? parseInt(form.from_account_id) : undefined,
@@ -349,7 +355,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
       is_transfer: false, from_account_id: '',
       paid: tpl.paid, no_count: tpl.no_count, notes: tpl.notes,
       is_shared: false, shared_between: '2', my_share: '',
-      splits: [],
+      splits: [], huchas: [], huchasManual: false,
     }))
     setPanel('form')
   }
@@ -452,6 +458,10 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
           date: dateStr,
           bank_date: form.bank_date ? dateStr : undefined,
           movement_type_id: form.movement_type_id ? parseInt(form.movement_type_id) : undefined,
+          // Cada copia se reparte entre huchas en la misma proporción
+          huchas: poolForType(form.movement_type_id, types, accounts) && baseAmount
+            ? form.huchas.map(p => ({ ...p, money: Math.round(p.money * amount / baseAmount * 100) / 100 }))
+            : undefined,
           account_id: form.account_id ? parseInt(form.account_id) : undefined,
           paid: form.paid,
           no_count: form.no_count,
@@ -491,7 +501,8 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
   const SavingsHint = ({ typeId, money }: { typeId: string; money: string }) => {
     const selType = types.find(t => String(t.id) === typeId)
     const linkedAcc = selType?.linked_account_id ? accounts.find(a => a.id === selType.linked_account_id) : null
-    if (!linkedAcc) return null
+    // Con reparto entre huchas lo explica su propio bloque
+    if (!linkedAcc || linkedAcc.hucha_pool) return null
     const isNeg = parseFloat(money) < 0
     return (
       <div className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900 rounded-lg text-xs text-blue-600 dark:text-blue-400">
@@ -518,6 +529,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
   const removeFile = (i: number) => setPendingFiles(prev => prev.filter((_, idx) => idx !== i))
   const valid = form.name.trim() && form.money && !isNaN(parseFloat(form.money))
     && (!form.is_transfer || (!!form.from_account_id && !!form.account_id))
+    && (form.is_transfer || form.splits.length > 0 || huchasOk)
 
   // ── Panel titles ─────────────────────────────────────────────────────────────
   const panelTitle = panel === 'template'
@@ -592,7 +604,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
                               : <p className="text-xs text-gray-400 dark:text-gray-500 italic py-1">Sin tipo — es una transferencia</p>
                           })()
                         : <><TypeSelect value={form.movement_type_id} types={types} byCategory={byCategory}
-                            onChange={v => setForm(f => ({ ...f, movement_type_id: v, splits: [] }))}
+                            onChange={v => setForm(f => ({ ...f, movement_type_id: v, splits: [], huchas: [], huchasManual: false }))}
                             splits={form.splits} onMulti={() => setSplitOpen(true)} />
                           {form.splits.length > 0
                             ? <SplitSummary splits={form.splits} types={types} onEdit={() => setSplitOpen(true)} />
@@ -605,6 +617,10 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
                     <input type="date" value={form.bank_date} onChange={e => set('bank_date', e.target.value)} className={INP} />
                   </div>
                 </div>
+                {!form.is_transfer && !form.splits.length && (
+                  <HuchaSplitField typeId={form.movement_type_id} money={form.money} value={form.huchas} manual={form.huchasManual}
+                    onChange={(huchas, huchasManual) => setForm(f => ({ ...f, huchas, huchasManual }))} onValidity={setHuchasOk} />
+                )}
                 {(() => {
                   const allAccounts = accounts.filter(a => a.category === 'corriente' || a.category === 'ahorro' || a.category === 'credito')
                   if (allAccounts.length === 0) return null

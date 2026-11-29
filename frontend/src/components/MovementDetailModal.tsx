@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { updateMovement, deleteMovement, createMovement, getMovement, getCreditLink, type Movement, type MovementSplit } from '../api/movements'
+import { updateMovement, deleteMovement, createMovement, getMovement, getCreditLink, type Movement, type MovementHucha, type MovementSplit } from '../api/movements'
+import { HuchaSplitField } from './HuchaSplit'
+import { poolForType } from '../utils/huchas'
 import SplitCategoryModal, { SplitSummary } from './SplitCategoryModal'
 import { MULTI_TYPE, mainSplitType } from '../utils/splits'
 import { type MovementType } from '../api/movementTypes'
@@ -75,6 +77,7 @@ export function duplicatePayload(mv: Movement) {
     name: mv.name, money: mv.money, date: mv.date,
     bank_date: mv.bank_date, movement_type_id: mv.movement_type_id,
     splits: mv.splits?.length ? mv.splits : undefined,
+    huchas: mv.huchas?.length ? mv.huchas : undefined,
     account_id: mv.account_id, is_transfer: mv.is_transfer,
     from_account_id: mv.from_account_id, paid: mv.paid, no_count: mv.no_count, notes: mv.notes,
   }
@@ -182,6 +185,19 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
 
   const selType = isSplit ? undefined : types.find(t => String(t.id) === draft.movement_type_id)
 
+  // Reparto entre huchas: el guardado se respeta; con un tipo nuevo que reparte, sigue la regla
+  const [huchas, setHuchas] = useState<MovementHucha[]>(movement.huchas ?? [])
+  const [huchasManual, setHuchasManual] = useState(true)
+  const [huchasOk, setHuchasOk] = useState(true)
+  const setMoney = (v: string) => {
+    // Cambiar el importe ajusta el reparto en proporción (igual que hace el backend)
+    const prev = parseFloat(draft.money), next = parseFloat(v)
+    if (huchas.length && prev && next && (prev < 0) === (next < 0)) {
+      setHuchas(hs => hs.map(h => ({ ...h, money: Math.round(h.money * next / prev * 100) / 100 })))
+    }
+    setField('money', v)
+  }
+
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['movements'], refetchType: 'all' })
     qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'all' })
@@ -246,7 +262,7 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
               <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('form.amountLabel')}</label>
               <input type="number" step="0.01" className={IN + (isSplit ? ' cursor-pointer' : '')} value={draft.money}
                 readOnly={isSplit} onClick={() => { if (isSplit) setSplitOpen(true) }}
-                onChange={e => setField('money', e.target.value)} />
+                onChange={e => setMoney(e.target.value)} />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('common.date')}</label>
@@ -279,6 +295,7 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
                           if (e.target.value === MULTI_TYPE) { setSplitOpen(true); return }
                           setField('movement_type_id', e.target.value)
                           if (splits.length) { setSplits([]); setSplitsDirty(true) }
+                          setHuchas([]); setHuchasManual(false)
                         }}>
                         <option value="">{t('detail.noType')}</option>
                         <option value={MULTI_TYPE}>{isSplit ? `${t('split.option')} · ${t('split.parts').replace('{n}', String(splits.length))}` : t('split.option')}</option>
@@ -292,7 +309,7 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
                     {isSplit && (
                       <div className="mt-1.5"><SplitSummary splits={splits} types={types} onEdit={() => setSplitOpen(true)} /></div>
                     )}
-                    {linkedAcc && (
+                    {linkedAcc && !linkedAcc.hucha_pool && (
                       <div className="mt-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900 rounded-lg text-xs text-blue-600 dark:text-blue-400">
                         {parseFloat(draft.money) < 0
                           ? <><span className="font-semibold">{linkedAcc.name}</span> → {t('detail.linkedAccount')}</>
@@ -307,6 +324,12 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
               <input type="date" className={IN} value={draft.bank_date} onChange={e => setField('bank_date', e.target.value)} />
             </div>
           </div>
+
+          {!draft.is_transfer && !isSplit && (
+            <HuchaSplitField typeId={draft.movement_type_id} money={draft.money} value={huchas} manual={huchasManual}
+              onChange={(parts, manual) => { setHuchas(parts); setHuchasManual(manual) }} onValidity={setHuchasOk}
+              original={movement.huchas} originalMoney={movement.money} />
+          )}
 
           {/* Account / transfer accounts */}
           {(() => {
@@ -480,7 +503,11 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
             <button onClick={onClose} className="px-3 py-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
               {t('common.cancel')}
             </button>
-            <button onClick={() => updateMut.mutate({ ...draftPayload(draft, movement), ...(splitsDirty ? { splits: draft.is_transfer ? [] : splits } : {}) })} disabled={updateMut.isPending}
+            <button onClick={() => updateMut.mutate({
+                ...draftPayload(draft, movement),
+                ...(splitsDirty ? { splits: draft.is_transfer ? [] : splits } : {}),
+                ...(!draft.is_transfer && !isSplit && poolForType(draft.movement_type_id, types, accounts) ? { huchas } : {}),
+              })} disabled={updateMut.isPending || (!draft.is_transfer && !isSplit && !huchasOk)}
               className="px-4 py-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-lg hover:bg-gray-700 dark:hover:bg-gray-100 transition-colors disabled:opacity-50">
               {updateMut.isPending ? t('form.saving') : t('common.save')}
             </button>

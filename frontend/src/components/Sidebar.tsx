@@ -19,6 +19,8 @@ const CHANGELOG: ChangelogEntry[] = [
   {
     version: 'v1.9.5', date: 'Octubre 2026',
     items: [
+      { type: 'feat',    text: 'Huchas con reparto: un mismo tipo de ahorro (p. ej. «Ahorro Privado») llena varias huchas. Al apuntarlo, debajo del tipo aparece «Reparto entre huchas», ya relleno con tu reparto por defecto (% por hucha, sin pasarse de su objetivo); pulsándolo se cambia como en «Múltiple». Lo que no repartes queda «sin repartir» y en Huchas lo repartes cuando quieras; repartir y mover dinero entre huchas no crea movimientos (queda en el historial de cada hucha, y se puede deshacer); también puedes crear huchas sin crear un tipo y sacar dinero poniendo el importe en negativo' },
+      { type: 'improve', text: 'Los traspasos sin tipo se pintan neutros y no cuentan en el total del día' },
       { type: 'fix',     text: 'Gráficos de cuentas: el saldo de cada mes se calcula como en la página de Cuentas (cuenta de cada movimiento, traspasos, tipos vinculados y sin los «no cuenta») y «Ocultar todos» oculta de verdad' },
       { type: 'fix',     text: 'Gráficos de movimientos: los «no cuenta» no suman, las devoluciones restan en su categoría, lo que no tiene categoría va a «Sin categoría», con «Todos» los meses negativos bajan del cero y ya no se pierden meses futuros ni huecos del eje' },
       { type: 'fix',     text: 'Editor de gráficos: el color por serie se aplica, renombrar una categoría o cuenta se refleja, los botones «Todos» valen para las series nuevas, la vista previa coincide con la tarjeta y cambiar eje, periodo o fuente ya no deja ajustes colgados' },

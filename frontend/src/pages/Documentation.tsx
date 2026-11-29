@@ -504,7 +504,13 @@ Muestra los subtipos marcados como suscripción (se marcan en Configuración →
 
 ## 10.3 Huchas (/huchas)
 
-Objetivos de ahorro. Cada hucha es una **cuenta de tipo Hucha** (se crea en Configuración → Cuentas eligiendo la categoría "Hucha"). Los movimientos de ahorro vinculados a esa cuenta la van llenando, igual que una cuenta de ahorro normal.
+Objetivos de ahorro. Cada hucha es una **cuenta de tipo Hucha** (se crea con **Nueva hucha** en la propia página o en Configuración → Cuentas). Los movimientos de ahorro vinculados a esa cuenta la van llenando, igual que una cuenta de ahorro normal.
+
+**Reparto entre huchas.** Con **Repartir entre huchas**, un tipo de ahorro (p. ej. «Ahorro Privado») deja de llenar una sola hucha y reparte cada movimiento entre todas:
+- Al apuntarlo, debajo del tipo aparece **Reparto entre huchas**, relleno con tu **reparto por defecto** (el % de cada hucha; una hucha llena no recibe más y su parte va a las demás). Pulsándolo se abre un reparto como el de «Múltiple», con «Todo» y «Hasta objetivo».
+- Lo que no repartes queda en la cuenta **«… · sin repartir»**; en Huchas aparece un aviso con **Repartir**.
+- **Mover entre huchas** pasa dinero de una a otra. Ni esto ni «Repartir» crean movimientos: solo se ven en el **Historial** de cada hucha, donde puedes deshacer cada paso. En Movimientos solo está lo que metes o sacas de tu ahorro.
+- Para **gastar** de una hucha, apunta el mismo tipo con el importe en negativo y elige de qué hucha sale.
 
 En la página de Huchas, cada tarjeta es configurable (botón del lápiz):
 - **Objetivo**: importe total que quieres alcanzar.
