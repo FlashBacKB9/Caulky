@@ -28,6 +28,8 @@ export interface Account {
   credit_last_cycle_end: string | null
   /** Tope + saldo: lo que aún se puede gastar. Solo en tarjetas con tope. */
   credit_available: number | null
+  /** Cuenta «sin repartir» de un tipo de ahorro que reparte entre huchas */
+  hucha_pool?: boolean
 }
 
 /** Campos editables de una tarjeta de crédito */
@@ -65,6 +67,29 @@ export const updateAccountFull = (id: number, patch: Partial<Pick<Account, 'name
 
 export const createAccount = (body: { name: string; color: string; icon: string; initial_balance: number; category: AccountCategory; depreciation_rate?: number | null; value_date?: string | null; new_car?: boolean } & Partial<CreditFields>) =>
   api.post<Account>('/accounts/', body).then(r => r.data)
+
+/** Dinero pasado de una hucha a otra (o desde «sin repartir»). No es un movimiento. */
+export interface HuchaMove {
+  id: number
+  date: string
+  from_account_id: number
+  to_account_id: number
+  money: number
+  note?: string | null
+}
+
+export const getHuchaMoves = () =>
+  api.get<HuchaMove[]>('/accounts/huchas/moves').then(r => r.data)
+
+export const createHuchaMoves = (items: { from_account_id: number; to_account_id: number; money: number; note?: string }[], date?: string) =>
+  api.post<HuchaMove[]>('/accounts/huchas/moves', { items, date }).then(r => r.data)
+
+export const deleteHuchaMove = (id: number) =>
+  api.delete(`/accounts/huchas/moves/${id}`)
+
+/** Hace que un tipo vinculado a una hucha reparta entre todas: crea su cuenta «sin repartir». */
+export const activateHuchaSplit = (typeId: number) =>
+  api.post<Account>('/accounts/huchas/activate', null, { params: { type_id: typeId } }).then(r => r.data)
 
 export const getCreditCycles = () =>
   api.get<CreditCycle[]>('/accounts/credit-cycles').then(r => r.data)

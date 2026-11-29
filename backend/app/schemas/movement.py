@@ -26,6 +26,16 @@ class MovementSplitRead(MovementSplitIn):
     model_config = {"from_attributes": True}
 
 
+class MovementHuchaIn(BaseModel):
+    """Cuánto de un movimiento de ahorro va a una hucha (con el signo del movimiento)."""
+    account_id: int
+    money: float
+
+
+class MovementHuchaRead(MovementHuchaIn):
+    model_config = {"from_attributes": True}
+
+
 class MovementBase(BaseModel):
     name: str
     money: float
@@ -46,6 +56,8 @@ class MovementBase(BaseModel):
 class MovementCreate(MovementBase):
     # Categoría múltiple: si se envía, el importe y el tipo salen de las partes
     splits: Optional[list[MovementSplitIn]] = None
+    # Reparto entre huchas (solo tipos vinculados a una cuenta «sin repartir»)
+    huchas: Optional[list[MovementHuchaIn]] = None
 
 
 class MovementUpdate(BaseModel):
@@ -66,6 +78,8 @@ class MovementUpdate(BaseModel):
     my_share: Optional[float] = None
     # None = sin cambios; [] = quitar la división
     splits: Optional[list[MovementSplitIn]] = None
+    # None = sin cambios; [] = todo a «sin repartir»
+    huchas: Optional[list[MovementHuchaIn]] = None
 
 
 class MovementRead(MovementBase):
@@ -75,6 +89,7 @@ class MovementRead(MovementBase):
     color: str = "#6b7280"
     files: list[MovementFileRead] = []
     splits: list[MovementSplitRead] = []
+    huchas: list[MovementHuchaRead] = []
     from_account_id: Optional[int] = None
     credit_cycle_end: Optional[_Date] = None
     credit_cycle_start: Optional[_Date] = None

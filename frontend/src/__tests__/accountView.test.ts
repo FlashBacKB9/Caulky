@@ -115,3 +115,15 @@ describe('balanceDelta', () => {
     expect(balanceDelta(gasto, desdeAhorro)).toBe(-23.98)
   })
 })
+
+describe('reparto entre huchas', () => {
+  const persp = (accountId: number, linked: number[] = []) => ({ accountId, isMain: false, linkedTypeIds: new Set(linked) })
+  const mv = { id: 1, name: 'Ahorro', money: 100, date: '2026-11-29', movement_type_id: 7, paid: true, no_count: false,
+    dinero: -100, label: 'Gasto', color: '#000', files: [], huchas: [{ account_id: 10, money: 60 }, { account_id: 11, money: 30 }] }
+  it('cada hucha ve su parte y la cuenta sin repartir el resto', () => {
+    expect(accountDelta(mv, persp(10))).toBe(60)
+    expect(accountDelta(mv, persp(11))).toBe(30)
+    expect(accountDelta(mv, persp(12, [7]))).toBe(10)
+    expect(accountDelta(mv, persp(13))).toBeNull()
+  })
+})

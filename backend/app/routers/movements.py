@@ -12,6 +12,7 @@ from app.schemas.movement import MovementCreate, MovementRead, MovementUpdate
 from app.services.calculations import compute_dinero, compute_label
 from app.services.audit import write_log
 from app.services.splits import apply_splits, rescale_splits
+from app.services.huchas import apply_huchas, keep_huchas_consistent
 from app.services.credit import apply_card_bank_date, settlement_for, settlement_items, sync_credit_charges
 from app.auth.setup import current_active_user
 from app.models.user import User
@@ -78,6 +79,9 @@ def _enrich(mv: Movement) -> MovementRead:
         # Liquidación de tarjeta: las compras ya contaron como gasto el día que se hicieron,
         # así que el cargo solo mueve dinero entre cuentas y no suma ni resta en estadísticas.
         dinero, label = 0.0, "Liquidación"
+    elif mv.is_transfer and mv.movement_type_id is None:
+        # Traspaso sin tipo (p. ej. entre huchas): solo mueve dinero entre cuentas propias
+        dinero, label = 0.0, "Traspaso"
     data = MovementRead.model_validate(mv)
     data.dinero = dinero
     data.label = label
@@ -102,6 +106,7 @@ def _mv_snap(mv: Movement) -> dict:
         "shared_between": mv.shared_between,
         "my_share": float(mv.my_share) if mv.my_share is not None else None,
         "splits": [{"movement_type_id": sp.movement_type_id, "money": float(sp.money)} for sp in mv.splits],
+        "huchas": [{"account_id": h.account_id, "money": float(h.money)} for h in mv.huchas],
     }
 
 
@@ -130,11 +135,13 @@ async def list_movements(
 
 @router.post("", response_model=MovementRead, status_code=201)
 async def create_movement(body: MovementCreate, db: AsyncSession = Depends(get_db), user: User = Depends(current_active_user)):
-    await ensure_owned(db, user.id, body.model_dump(exclude={"splits"}))
+    await ensure_owned(db, user.id, body.model_dump(exclude={"splits", "huchas"}))
     acc_name, bal_before = await _balance_for(db, user.id, body.account_id)
-    mv = Movement(**body.model_dump(exclude={"splits"}), user_id=user.id, splits=[])
+    mv = Movement(**body.model_dump(exclude={"splits", "huchas"}), user_id=user.id, splits=[], huchas=[])
     if body.splits is not None:
         await apply_splits(db, user.id, mv, [sp.model_dump() for sp in body.splits])
+    if body.huchas:
+        await apply_huchas(db, user.id, mv, [h.model_dump() for h in body.huchas])
     await apply_card_bank_date(db, mv)
     db.add(mv)
     await db.flush()
@@ -207,6 +214,7 @@ async def update_movement(movement_id: int, body: MovementUpdate, db: AsyncSessi
         raise HTTPException(status_code=404, detail="Movement not found")
     changes = body.model_dump(exclude_unset=True)
     splits = changes.pop("splits", None)
+    huchas = changes.pop("huchas", None)
     await ensure_owned(db, user.id, changes)
     before = _mv_snap(mv)
     old_money, old_type = float(mv.money), mv.movement_type_id
@@ -220,6 +228,10 @@ async def update_movement(movement_id: int, body: MovementUpdate, db: AsyncSessi
             mv.splits = []
         elif float(mv.money) != old_money:
             rescale_splits(mv, old_money)
+    if huchas is not None:
+        await apply_huchas(db, user.id, mv, huchas)
+    else:
+        await keep_huchas_consistent(db, mv, old_money, old_type)
     await apply_card_bank_date(db, mv)
     after = _mv_snap(mv)
     keys = [k for k in after if k in changes or before[k] != after[k]]

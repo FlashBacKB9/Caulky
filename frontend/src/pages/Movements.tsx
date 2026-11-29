@@ -484,7 +484,7 @@ function CalendarView({ movements, types, selectedYear, perspective }: {
                 }`}>
                 <div className="flex items-center justify-between mb-1">
                   {/* El total del día no incluye liquidaciones de tarjeta: no son gasto ni ingreso */}
-                  {mvs.some(mv => !mv.credit_cycle_end) ? (
+                  {mvs.some(mv => !mv.credit_cycle_end && !(mv.is_transfer && mv.movement_type_id == null)) ? (
                     <span className={`text-[10px] font-mono font-semibold leading-tight ${
                       mvs.reduce((s, mv) => s + mv.dinero, 0) >= 0
                         ? 'text-green-600 dark:text-green-400'
@@ -814,7 +814,7 @@ function KanbanView({ allTypes, quick = NO_QUICK }: { allTypes: MovementType[]; 
                                       className="flex items-center gap-3 pl-16 pr-4 py-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                                       <span className="text-xs text-gray-400 shrink-0 w-16">{fmtDate(mv.date)}</span>
                                       <span className="text-sm text-gray-700 dark:text-gray-300 flex-1 min-w-0 truncate">{mv.name}</span>
-                                      {mv.credit_cycle_end
+                                      {(mv.credit_cycle_end || (mv.is_transfer && mv.movement_type_id == null))
                                         ? <span className="text-sm font-mono shrink-0 text-gray-400 dark:text-gray-500 inline-flex items-center gap-1"><ArrowLeftRight className="w-3.5 h-3.5" />{fmt(Math.abs(mv.money))}</span>
                                         : <span className={`text-sm font-mono shrink-0 ${amtCls(displayAmount(mv))}`}><MarkedAmount mv={mv} text={fmtCal(displayAmount(mv))} /></span>}
                                     </div>
@@ -857,7 +857,7 @@ function KanbanView({ allTypes, quick = NO_QUICK }: { allTypes: MovementType[]; 
                           className="flex items-center gap-3 px-4 py-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                           <span className="text-xs text-gray-400 shrink-0 w-12">{fmtDate(mv.date)}</span>
                           <span className="text-sm text-gray-700 dark:text-gray-300 flex-1 min-w-0 truncate">{mv.name}</span>
-                          {mv.credit_cycle_end
+                          {(mv.credit_cycle_end || (mv.is_transfer && mv.movement_type_id == null))
                                         ? <span className="text-sm font-mono shrink-0 text-gray-400 dark:text-gray-500 inline-flex items-center gap-1"><ArrowLeftRight className="w-3.5 h-3.5" />{fmt(Math.abs(mv.money))}</span>
                                         : <span className={`text-sm font-mono shrink-0 ${amtCls(displayAmount(mv))}`}><MarkedAmount mv={mv} text={fmtCal(displayAmount(mv))} /></span>}
                         </div>
@@ -1265,6 +1265,7 @@ export default function Movements() {
         if (mv.is_transfer) return (mv.account_id != null && idSet.has(mv.account_id)) || (mv.from_account_id != null && idSet.has(mv.from_account_id))
         if (mv.account_id != null && idSet.has(mv.account_id)) return true
         if (mv.movement_type_id != null && linkedTypeIds.has(mv.movement_type_id)) return true
+        if (mv.huchas?.some(h => idSet.has(h.account_id))) return true
         return false
       })
     }
@@ -1278,6 +1279,7 @@ export default function Movements() {
       if (mv.account_id === accountFilter) return true
       if (acc?.is_main && !mv.account_id) return true
       if (linkedTypeIds && mv.movement_type_id != null && linkedTypeIds.has(mv.movement_type_id)) return true
+      if (mv.huchas?.some(h => h.account_id === accountFilter)) return true
       return false
     })
   }, [sortedMovements, advFilter, typeToGroupMap, quickSearch, accountFilter, accountsFilter, accounts, types])

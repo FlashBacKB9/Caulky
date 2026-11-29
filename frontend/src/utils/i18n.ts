@@ -1283,7 +1283,7 @@ const ES: Record<string, string> = {
 
   // Huchas
   'docs.huc.h2': 'Huchas',
-  'docs.huc.p1': 'Objetivos de ahorro. Cada hucha es una cuenta de categoría "Hucha" (se crea en Configuración → Cuentas). Los movimientos de ahorro vinculados a esa cuenta la van llenando, igual que una cuenta de ahorro.',
+  'docs.huc.p1': 'Objetivos de ahorro. Cada hucha es una cuenta de categoría "Hucha" (se crea con «Nueva hucha» en la propia página o en Configuración → Cuentas). Un tipo de ahorro vinculado a una hucha la llena; con «Repartir entre huchas» ese tipo pasa a repartir cada ahorro entre todas: al apuntarlo, debajo del tipo aparece el reparto, relleno con tu reparto por defecto (el % de cada hucha, sin pasarse de su objetivo) y editable como «Múltiple». Lo que no repartes queda «sin repartir» y lo repartes después con «Repartir»; «Mover entre huchas» cambia dinero de una a otra. Ni repartir ni mover crean movimientos: quedan en el historial de cada hucha, donde se pueden deshacer. Para gastar de una hucha, apunta el mismo tipo en negativo y elige de cuál sale.',
   'docs.huc.p2': 'En la página de Huchas, cada tarjeta es configurable (botón del lápiz):',
   'docs.huc.li1': 'Objetivo: importe total que quieres alcanzar',
   'docs.huc.li2': 'Fecha objetivo (opcional): calcula cuánto aportar al mes para llegar a tiempo',

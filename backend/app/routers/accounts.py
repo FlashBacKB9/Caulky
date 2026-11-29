@@ -7,9 +7,14 @@ from app.models.account import Account
 from app.models.real_account import real_account_accounts
 from app.models.movement import Movement
 from app.models.movement_split import MovementSplit
+from app.models.movement_hucha import MovementHucha
+from app.models.hucha_move import HuchaMove
+from app.services import huchas as huchas_svc
 from app.models.movement_type import MovementType
 from app.models.income_expense_group import IncomeExpenseGroup
-from app.schemas.account import AccountRead, AccountCreate, AccountPatch, AccountsReorder, CreditChargeCreate
+from app.schemas.account import (
+    AccountRead, AccountCreate, AccountPatch, AccountsReorder, CreditChargeCreate, HuchaMoveRead, HuchaMovesCreate,
+)
 from app.services.audit import write_log
 from app.services.credit import CREDIT_CATEGORY, create_charge, ensure_last_cycle_end, pending_cycles, sync_credit_charges
 from datetime import date
@@ -78,6 +83,20 @@ async def _compute_balances(db: AsyncSession, user_id: uuid.UUID) -> dict[int, f
         if account_id in balances:
             balances[account_id] = float(total)
 
+    # Reparto entre huchas: lo repartido pasa de la cuenta «sin repartir» del tipo a cada hucha
+    huchas_res = await db.execute(
+        select(MovementHucha.account_id, MovementType.linked_account_id, func.sum(MovementHucha.money))
+        .join(Movement, MovementHucha.movement_id == Movement.id)
+        .join(MovementType, Movement.movement_type_id == MovementType.id)
+        .where(Movement.user_id == user_id, Movement.no_count == False, Movement.is_transfer == False)
+        .group_by(MovementHucha.account_id, MovementType.linked_account_id)
+    )
+    for hucha_id, pool_id, total in huchas_res.all():
+        if hucha_id in balances:
+            balances[hucha_id] += float(total)
+        if pool_id in balances:
+            balances[pool_id] -= float(total)
+
     # Dinero of non-transfer movements with explicit account_id → that account
     # Runs after savings_res so direct deposits to savings accounts are added on top
     per_acc_res = await db.execute(
@@ -104,6 +123,18 @@ async def _compute_balances(db: AsyncSession, user_id: uuid.UUID) -> dict[int, f
             balances[dest_id] += amount
         if src_id is not None and src_id in balances:
             balances[src_id] -= amount
+
+    # Dinero pasado de una hucha a otra (no son movimientos)
+    moves_res = await db.execute(
+        select(HuchaMove.from_account_id, HuchaMove.to_account_id, func.sum(HuchaMove.money))
+        .where(HuchaMove.user_id == user_id)
+        .group_by(HuchaMove.from_account_id, HuchaMove.to_account_id)
+    )
+    for src_id, dest_id, total in moves_res.all():
+        if src_id in balances:
+            balances[src_id] -= float(total)
+        if dest_id in balances:
+            balances[dest_id] += float(total)
 
     return balances
 
@@ -250,6 +281,65 @@ async def reorder_accounts(
     await db.commit()
 
 
+@router.post("/huchas/activate", response_model=AccountRead, status_code=201)
+async def activate_hucha_split(
+    type_id: int = Query(...),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_active_user),
+):
+    """Hace que un tipo de ahorro vinculado a una hucha reparta entre todas las huchas.
+    Crea su cuenta «sin repartir» y conserva todos los saldos (ver services/huchas.activate)."""
+    pool = await huchas_svc.activate(db, user.id, type_id)
+    await write_log(user.id, "account", pool.id, "create",
+                    f"Reparto entre huchas activado: {pool.name}", after=_acc_snap(pool))
+    await db.commit()
+    balances = await _compute_balances(db, user.id)
+    return _read(pool, float(pool.initial_balance) + balances.get(pool.id, 0.0))
+
+
+@router.get("/huchas/moves", response_model=list[HuchaMoveRead])
+async def list_hucha_moves(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_active_user),
+):
+    res = await db.execute(
+        select(HuchaMove).where(HuchaMove.user_id == user.id).order_by(HuchaMove.date.desc(), HuchaMove.id.desc())
+    )
+    return res.scalars().all()
+
+
+@router.post("/huchas/moves", response_model=list[HuchaMoveRead], status_code=201)
+async def create_hucha_moves(
+    body: HuchaMovesCreate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_active_user),
+):
+    """Mueve dinero entre huchas, o reparte lo que está «sin repartir». No crea movimientos."""
+    if not body.items:
+        raise HTTPException(status_code=422, detail="No hay nada que mover")
+    moves = await huchas_svc.move(db, user.id, [i.model_dump() for i in body.items], body.date or date.today())
+    names = {a.id: a.name for a in (await db.execute(select(Account).where(Account.user_id == user.id))).scalars()}
+    desc = ", ".join(f"{float(m.money):.2f} de {names.get(m.from_account_id)} a {names.get(m.to_account_id)}" for m in moves)
+    await write_log(user.id, "account", moves[0].to_account_id, "update", f"Dinero movido entre huchas: {desc}")
+    await db.commit()
+    return moves
+
+
+@router.delete("/huchas/moves/{move_id}", status_code=204)
+async def delete_hucha_move(
+    move_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_active_user),
+):
+    """Deshace un paso de dinero entre huchas: vuelve a la hucha de origen."""
+    hm = await db.get(HuchaMove, move_id)
+    if not hm or hm.user_id != user.id:
+        raise HTTPException(status_code=404, detail="No encontrado")
+    await write_log(user.id, "account", hm.to_account_id, "update", f"Deshecho un paso de {float(hm.money):.2f} entre huchas")
+    await db.delete(hm)
+    await db.commit()
+
+
 @router.delete("/{account_id}", status_code=204)
 async def delete_account(
     account_id: int,
@@ -297,6 +387,11 @@ async def delete_account(
             .where(MovementType.linked_account_id == account_id, MovementType.user_id == user.id)
             .values(linked_account_id=None)
         )
+    # Lo repartido a esta hucha vuelve a «sin repartir» (SQLite no borra en cascada)
+    await db.execute(sa_delete(MovementHucha).where(MovementHucha.account_id == account_id))
+    # Lo movido desde o hacia esta hucha se deshace (vuelve a su origen)
+    await db.execute(sa_delete(HuchaMove).where(
+        (HuchaMove.from_account_id == account_id) | (HuchaMove.to_account_id == account_id)))
     # SQLite no aplica el ON DELETE CASCADE: se quita a mano de su cuenta real
     await db.execute(sa_delete(real_account_accounts).where(real_account_accounts.c.account_id == account_id))
 

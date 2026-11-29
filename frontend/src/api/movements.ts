@@ -14,6 +14,12 @@ export interface MovementSplit {
   money: number
 }
 
+/** Parte de un ahorro que va a una hucha; lleva el signo del movimiento. */
+export interface MovementHucha {
+  account_id: number
+  money: number
+}
+
 export interface Movement {
   id: number
   name: string
@@ -41,6 +47,8 @@ export interface Movement {
   files: MovementFile[]
   /** Categoría múltiple: si hay partes, movement_type_id es el tipo de la mayor. */
   splits?: MovementSplit[]
+  /** Reparto entre huchas (tipos vinculados a una cuenta «sin repartir»). Lo que falta queda sin repartir. */
+  huchas?: MovementHucha[]
 }
 
 export const getMovements = (params?: { year?: number; month?: number; unassigned?: boolean }) =>

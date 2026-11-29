@@ -32,6 +32,9 @@ class Account(Base):
     credit_pay_account_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     credit_auto_charge: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     credit_last_cycle_end: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
+    # Hucha «sin repartir»: recibe el ahorro de su tipo vinculado que no se ha repartido
+    # entre las huchas (ver MovementHucha)
+    hucha_pool: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )

@@ -48,3 +48,8 @@ class Movement(Base):
         back_populates="movement", cascade="all, delete-orphan", lazy="selectin",
         order_by="MovementSplit.id",
     )
+    # Reparto entre huchas: cuánto va a cada una (el resto queda en la cuenta «sin repartir»)
+    huchas: Mapped[list["MovementHucha"]] = relationship(
+        back_populates="movement", cascade="all, delete-orphan", lazy="selectin",
+        order_by="MovementHucha.id",
+    )
