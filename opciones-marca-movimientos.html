@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caulky · Opciones de marca</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --border:#eceef2; --border2:#e2e5ea; --text:#1f2937; --muted:#6b7280; --faint:#9ca3af; --ghost:#e5e7eb;
+    --green:#16a34a; --red:#ef4444; --amber:#d97706; --amber-bg:#fffbeb; --amber-soft:#fde68a; --slate:#64748b; --slate-bg:#f1f5f9;
+    --chip:#fff; --dark:#111827; --dark-text:#fff; --hover:#f9fafb;
+  }
+  :root[data-theme="dark"]{
+    --bg:#0b0f17; --card:#111827; --border:#1f2937; --border2:#374151; --text:#e5e7eb; --muted:#9ca3af; --faint:#6b7280; --ghost:#374151;
+    --green:#4ade80; --red:#f87171; --amber:#fbbf24; --amber-bg:#2a2108; --amber-soft:#78530f; --slate:#94a3b8; --slate-bg:#1e293b;
+    --chip:#1f2937; --dark:#f3f4f6; --dark-text:#111827; --hover:#1f2937;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 16px 60px}
+  h1{font-size:22px;margin:0 0 4px}
+  .lead{color:var(--muted);margin:0 0 22px;max-width:780px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  svg.i{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:-2px}
+
+  /* ── Barra de herramientas ── */
+  .tb-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:28px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .tb-card h2{font-size:15px;margin:0 0 4px}
+  .tb-card p{margin:0 0 14px;color:var(--muted);font-size:13px}
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .tb-left{display:flex;align-items:center;gap:8px}
+  .seg{display:flex;gap:4px;background:var(--slate-bg);border-radius:9px;padding:4px}
+  .seg span{padding:5px;border-radius:6px;color:var(--faint);display:flex}
+  .seg span.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .title{font-size:22px;font-weight:700}
+  .tb-right{display:flex;align-items:center;gap:8px}
+  .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-width:32px;padding:0 8px;border:1px solid var(--border2);background:var(--card);color:var(--muted);border-radius:8px;cursor:pointer;font:inherit}
+  .btn:hover{background:var(--hover)}
+  .btn.on{background:var(--dark);color:var(--dark-text);border-color:transparent}
+  .btn.new{background:var(--dark);color:var(--dark-text);border-color:transparent;padding:0 12px}
+  .quick{display:flex;border:1px solid var(--border2);border-radius:8px;overflow:hidden;background:var(--card)}
+  .quick button{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px;border:0;background:transparent;color:var(--muted);cursor:pointer;font:12px/1 inherit;font-weight:600}
+  .quick button + button{border-left:1px solid var(--border2)}
+  .quick button.on.u{background:var(--amber-bg);color:var(--amber)}
+  .quick button.on.n{background:var(--slate-bg);color:var(--text)}
+  .quick .cnt{font-size:11px;font-weight:700;opacity:.8}
+  .badge{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .note{font-size:12px;color:var(--faint);margin-top:10px}
+  .theme{float:right}
+
+  /* ── Opciones ── */
+  .opt{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:22px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .opt-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--dark);color:var(--dark-text);font-weight:700;font-size:13px}
+  .opt h3{margin:0;font-size:17px}
+  .opt .desc{color:var(--muted);margin:4px 0 6px;font-size:13px}
+  .pc{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;margin-bottom:14px}
+  .pc .p{color:var(--green)} .pc .c{color:var(--red)}
+  .views{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:14px}
+  @media (max-width:980px){.views{grid-template-columns:1fr}}
+  .view-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:5px}
+  .panel{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--card)}
+
+  /* tabla */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;font-weight:600;color:var(--faint);font-size:11px;padding:7px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+  td{padding:7px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  td.c,th.c{text-align:center}
+  td.r,th.r{text-align:right}
+  .tag{font-size:10.5px;padding:1px 6px;border-radius:5px}
+  .dash{color:var(--ghost)}
+  .chk{color:var(--faint)}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+  .nm{display:inline-flex;align-items:center;gap:5px;max-width:100%}
+
+  /* calendario */
+  .cal{display:grid;grid-template-columns:1fr 1fr}
+  .day{min-height:150px;padding:6px;border-right:1px solid var(--border)}
+  .day:last-child{border-right:0}
+  .dayh{display:flex;justify-content:space-between;font-size:10px;margin-bottom:5px}
+  .dayh b{color:var(--muted);font-size:12px;font-weight:500}
+  .chipm{position:relative;margin-bottom:5px;border-radius:6px;background:var(--chip);border:1px solid var(--border);padding:4px 6px;overflow:hidden}
+  .chipm .n{font-size:11px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chipm .a{font-size:11px}
+  .chipm .t{display:block;font-size:10px;padding:0 4px;border-radius:4px;margin-top:2px}
+
+  /* kanban */
+  .kcol-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-left:4px solid #8b5cf6;font-size:13px;font-weight:600}
+  .kcol-h small{color:var(--faint);font-weight:400;margin-left:6px}
+  .krow{position:relative;display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid var(--border);font-size:12.5px}
+  .krow .d{color:var(--faint);font-size:11px;width:38px;flex-shrink:0}
+  .krow .nmw{flex:1;min-width:0;display:flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap}
+
+  .hidden{display:none !important}
+
+  /* ═════════ VARIANTES ═════════ */
+
+  /* 1 · Franja lateral */
+  .v1 tr.u td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
+  .v1 tr.n td:first-child{box-shadow:inset 3px 0 0 var(--slate)}
+  .v1 tr.u.n td:first-child{box-shadow:inset 3px 0 0 var(--amber), inset 6px 0 0 var(--slate)}
+  .v1 .chipm.u{border-left:3px solid var(--amber)}
+  .v1 .chipm.n{border-left:3px solid var(--slate)}
+  .v1 .chipm.u.n{border-left:3px solid var(--amber);box-shadow:inset 3px 0 0 var(--slate)}
+  .v1 .krow.u{box-shadow:inset 3px 0 0 var(--amber)}
+  .v1 .krow.n{box-shadow:inset 3px 0 0 var(--slate)}
+  .v1 .krow.u.n{box-shadow:inset 3px 0 0 var(--amber), inset 6px 0 0 var(--slate)}
+
+  /* 2 · Iconos */
+  .v2 .ic-u{color:var(--amber)} .v2 .ic-n{color:var(--slate)}
+
+  /* 3 · Etiquetas */
+  .pill{font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:999px;text-transform:uppercase;letter-spacing:.03em;flex-shrink:0}
+  .pill.u{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-soft)}
+  .pill.n{background:var(--slate-bg);color:var(--slate);border:1px solid var(--border2)}
+
+  /* 4 · Atenuado / tachado */
+  .v4 tr.n td, .v4 .chipm.n, .v4 .krow.n{opacity:.5}
+  .v4 .n .amt{text-decoration:line-through}
+  .v4 .u .amt{font-style:italic;text-decoration:underline dotted var(--amber);text-underline-offset:3px;text-decoration-thickness:2px}
+  .v4 .u.n .amt{text-decoration:line-through;font-style:italic}
+
+  /* 5 · Fondo tintado */
+  .v5 tr.u td, .v5 .chipm.u, .v5 .krow.u{background:var(--amber-bg)}
+  .v5 tr.n td, .v5 .chipm.n, .v5 .krow.n{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--slate-bg) 6px 12px)}
+  .v5 tr.u.n td, .v5 .chipm.u.n, .v5 .krow.u.n{background:repeating-linear-gradient(135deg,var(--amber-bg) 0 6px,var(--slate-bg) 6px 12px)}
+  .v5 .chipm.u{border-color:var(--amber-soft)}
+
+  /* 6 · Borde discontinuo */
+  .v6 .chipm.u{border:1.5px dashed var(--amber)}
+  .v6 .chipm.n{border:1.5px dotted var(--slate);opacity:.7}
+  .v6 .chipm.u.n{border:1.5px dashed var(--amber);outline:1.5px dotted var(--slate);outline-offset:-4px;opacity:.85}
+  .v6 tr.u td{border-top:1.5px dashed var(--amber);border-bottom:1.5px dashed var(--amber)}
+  .v6 tr.n td{border-top:1.5px dotted var(--slate);border-bottom:1.5px dotted var(--slate);opacity:.7}
+  .v6 tr.u.n td{border-top:1.5px dashed var(--amber);border-bottom:1.5px dotted var(--slate)}
+  .v6 .krow.u{outline:1.5px dashed var(--amber);outline-offset:-3px}
+  .v6 .krow.n{outline:1.5px dotted var(--slate);outline-offset:-3px;opacity:.7}
+  .v6 .krow.u.n{outline:1.5px dashed var(--amber);opacity:.85}
+
+  /* 7 · Punto de estado */
+  .dots{display:inline-flex;gap:3px;flex-shrink:0}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .dot.u{background:var(--amber)}
+  .dot.n{border:2px solid var(--slate);background:transparent}
+
+  /* 8 · Esquina marcada */
+  .v8 .corner{position:absolute;top:0;right:0;width:0;height:0;border-style:solid;border-width:0 12px 12px 0}
+  .v8 .corner.u{border-color:transparent var(--amber) transparent transparent}
+  .v8 .corner.n{border-color:transparent var(--slate) transparent transparent}
+  .v8 .corner.un{border-width:0 14px 14px 0;border-color:transparent var(--amber) transparent transparent}
+  .v8 .corner.un::after{content:"";position:absolute;top:0;right:-14px;border-style:solid;border-width:0 7px 7px 0;border-color:transparent var(--slate) transparent transparent}
+  .v8 td.first{position:relative}
+  .v8 td .corner{left:0;right:auto;border-width:12px 12px 0 0}
+  .v8 td .corner.u{border-color:var(--amber) transparent transparent transparent}
+  .v8 td .corner.n{border-color:var(--slate) transparent transparent transparent}
+  .v8 td .corner.un{border-width:14px 14px 0 0;border-color:var(--amber) transparent transparent transparent}
+  .v8 td .corner.un::after{top:-14px;left:0;right:auto;border-width:7px 7px 0 0;border-color:var(--slate) transparent transparent transparent}
+
+  /* 9 · Importe en cápsula */
+  .cap{display:inline-flex;align-items:center;gap:3px;padding:0 6px;border-radius:999px;line-height:18px;white-space:nowrap}
+  .cap.u{border:1px solid var(--amber);background:var(--amber-bg)}
+  .cap.n{border:1px solid var(--border2);background:var(--slate-bg);color:var(--slate) !important}
+  .cap.u.n{border:1px dashed var(--amber);background:var(--slate-bg);color:var(--slate) !important}
+  .cap svg.i{width:11px;height:11px}
+
+  /* 10 · Marca de agua en el importe (símbolo antes del importe) */
+  .v10 .sym{font-weight:800;font-size:11px;width:15px;height:15px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+  .v10 .sym.u{background:var(--amber);color:#fff}
+  .v10 .sym.n{background:var(--slate);color:#fff}
+
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:-6px 0 22px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <button class="btn theme" id="themeBtn" title="Cambiar claro / oscuro"></button>
+  <h1>Marcar movimientos sin pagar o que no cuentan</h1>
+  <p class="lead">Diez formas de que destaquen en las vistas de tabla, calendario y kanban. En cada opción salen los mismos cinco movimientos: dos normales, uno sin pagar, uno que no cuenta y uno con las dos cosas. Arriba está la barra nueva con los botones solo con icono y el filtro rápido, y funciona: si lo pulsas, se filtran todas las opciones.</p>
+
+  <div class="tb-card">
+    <h2>Barra de arriba (propuesta)</h2>
+    <p>«Orden», «Filtro» y «Nuevo» quedan solo con su icono (el nombre sale al pasar el ratón). A la izquierda de «Filtro» va el filtro rápido: <b>sin pagar</b> y <b>no cuenta</b>, cada uno con su número. Se pueden activar los dos a la vez.</p>
+    <div class="toolbar">
+      <div class="tb-left">
+        <div class="seg"><span id="ic-cal"></span><span class="on" id="ic-tab"></span><span id="ic-kan"></span></div>
+        <span class="title">Movimientos 2026</span>
+      </div>
+      <div class="tb-right">
+        <button class="btn" title="Buscar" id="b-search"></button>
+        <button class="btn" title="Orden" id="b-sort"></button>
+        <div class="quick">
+          <button class="u" id="q-u" title="Ver solo los no pagados"></button>
+          <button class="n" id="q-n" title="Ver solo los que no cuentan"></button>
+        </div>
+        <button class="btn" title="Filtro" id="b-filter"></button>
+        <button class="btn new" title="Nuevo" id="b-new"></button>
+      </div>
+    </div>
+    <div class="note">El filtro rápido funciona aparte del filtro avanzado: se suma a él y no ocupa el número del botón de filtro.</div>
+  </div>
+
+  <div class="legend">
+    <span><i class="sw" style="background:var(--amber)"></i>Ámbar = sin pagar</span>
+    <span><i class="sw" style="background:var(--slate)"></i>Gris pizarra = no cuenta</span>
+    <span>Los colores se pueden cambiar; lo que elijas es la <b>forma</b> de la marca.</span>
+  </div>
+
+  <div id="options"></div>
+</div>
+
+<script>
+const ICONS = {
+  clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  eyeoff:'<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  cal:'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  table:'<path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18"/>',
+  grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  sort:'<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+  filter:'<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+  plus:'<path d="M5 12h14M12 5v14"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'
+};
+const ic = (n, extra='') => `<svg class="i ${extra}" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+
+const MV = [
+  {d:'03/11', day:3,  name:'Mercadona',      type:'Comida',  color:'#22c55e', amt:-54.30,  paid:true,  nc:false},
+  {d:'03/11', day:3,  name:'Alquiler',       type:'Casa',    color:'#8b5cf6', amt:-750.00, paid:false, nc:false},
+  {d:'03/11', day:3,  name:'Nómina',         type:'Ingreso', color:'#0ea5e9', amt:1850.00, paid:true,  nc:false},
+  {d:'04/11', day:4,  name:'Reembolso Ana',  type:'Ocio',    color:'#f59e0b', amt:20.00,   paid:true,  nc:true },
+  {d:'04/11', day:4,  name:'Seguro coche',   type:'Coche',   color:'#ef4444', amt:-320.00, paid:false, nc:true },
+];
+const fmt = v => (v>=0?'+':'−') + Math.abs(v).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
+const st = m => (m.paid?'':'u') + (m.nc?' n':'');
+
+/* Cada opción decide qué se añade junto al nombre, alrededor del importe y en la esquina */
+const OPTS = [
+  {id:1, t:'Franja lateral de color', d:'Una raya fina a la izquierda: ámbar si está sin pagar, gris pizarra si no cuenta, las dos si son ambas cosas.',
+   p:'Muy discreta, no ocupa sitio, se ve de un vistazo en listas largas.', c:'Sin leyenda no se sabe qué significa cada color.'},
+  {id:2, t:'Iconos junto al nombre', d:'Un relojito ámbar (pendiente de pago) y un ojo tachado (no cuenta) justo después del nombre.',
+   p:'Se entiende sin explicación; encaja con el estilo de iconos de Caulky.', c:'En el calendario resta algo de espacio al nombre.',
+   name:m => (m.paid?'':ic('clock','ic-u')) + (m.nc?ic('eyeoff','ic-n'):'')},
+  {id:3, t:'Etiquetas de texto', d:'Una pastilla pequeña con la palabra: «Pendiente» o «No cuenta».',
+   p:'Imposible de malinterpretar.', c:'Es la que más espacio ocupa; en el calendario tiende a cortar el nombre.',
+   name:m => (m.paid?'':'<span class="pill u">Pendiente</span>') + (m.nc?'<span class="pill n">No cuenta</span>':'')},
+  {id:4, t:'Atenuado y tachado', d:'Lo que no cuenta se ve medio transparente con el importe tachado. Lo que no está pagado lleva el importe en cursiva y subrayado de puntos ámbar.',
+   p:'Transmite muy bien la idea («esto no suma»); no añade ningún elemento.', c:'El subrayado del pendiente es sutil; lo atenuado se lee peor.'},
+  {id:5, t:'Fondo tintado', d:'Fondo ámbar suave para lo no pagado y rayado diagonal gris para lo que no cuenta (mezclados si son las dos cosas).',
+   p:'Es la que más salta a la vista.', c:'Con muchos pendientes la tabla puede quedar cargada.'},
+  {id:6, t:'Borde discontinuo', d:'Borde de rayas ámbar para lo no pagado y de puntos gris (algo atenuado) para lo que no cuenta, en la línea de las previsiones que ya salen punteadas en el calendario.',
+   p:'Coherente con cómo Caulky ya marca lo «no definitivo».', c:'Se puede confundir con las previsiones de recurrentes en el calendario.'},
+  {id:7, t:'Punto de estado', d:'Un punto antes del nombre: relleno ámbar si está sin pagar, aro gris si no cuenta.',
+   p:'Mínima y limpia, como un semáforo.', c:'Pequeña: en pantallas grandes puede pasar desapercibida.',
+   pre:m => (m.paid&&!m.nc)?'':`<span class="dots">${m.paid?'':'<i class="dot u"></i>'}${m.nc?'<i class="dot n"></i>':''}</span>`},
+  {id:8, t:'Esquina marcada', d:'Un triangulito de color en la esquina de la tarjeta o de la fila, como una pestaña doblada.',
+   p:'No toca el texto ni el importe; elegante en el calendario.', c:'En la tabla se nota menos que en tarjetas.',
+   corner:m => (m.paid&&!m.nc)?'':`<i class="corner ${!m.paid&&m.nc?'un':(m.paid?'n':'u')}"></i>`},
+  {id:9, t:'Importe en cápsula', d:'El importe va metido en una cápsula: ámbar con reloj si está sin pagar, gris y entre paréntesis si no cuenta.',
+   p:'La marca va justo donde miras: el dinero.', c:'Cambia el aspecto de la columna de importes.',
+   amt:(m,cls) => (m.paid&&!m.nc)? `<span class="amt mono ${cls}">${fmt(m.amt)}</span>`
+     : `<span class="amt mono cap ${st(m)} ${cls}">${m.paid?'':ic('clock')}${m.nc?'('+fmt(m.amt)+')':fmt(m.amt)}</span>`},
+  {id:10, t:'Símbolo cuadrado', d:'Un cuadradito sólido con una letra antes del importe: «P» (pendiente) y «N» (no cuenta).',
+   p:'Muy visible y compacto, se lee bien incluso en móvil.', c:'Las letras hay que aprenderlas; algo más «técnico».',
+   amtPre:m => (m.paid?'':'<span class="sym u" title="Sin pagar">P</span>') + (m.nc?'<span class="sym n" title="No cuenta">N</span>':'')},
+];
+
+let fU=false, fN=false;
+const visible = m => (!fU && !fN) || (fU && !m.paid) || (fN && m.nc);
+
+function amtHtml(o, m){
+  const cls = m.amt>=0?'pos':'neg';
+  const base = o.amt ? o.amt(m,cls) : `<span class="amt mono ${cls}">${fmt(m.amt)}</span>`;
+  return o.amtPre ? `<span class="nm" style="justify-content:flex-end">${o.amtPre(m)}${base}</span>` : base;
+}
+const nameHtml = (o,m) => `<span class="nm">${o.pre?o.pre(m):''}<span>${m.name}</span>${o.name?o.name(m):''}</span>`;
+const typeTag = m => `<span class="tag" style="background:${m.color}22;color:${m.color}">${m.type}</span>`;
+const yes = ic('check','chk'), no = '<span class="dash">—</span>';
+
+function table(o){
+  const rows = MV.filter(visible).map(m => `<tr class="${st(m)}">
+    <td class="first">${o.corner?o.corner(m):''}<span style="color:var(--muted)">${m.d}</span></td>
+    <td>${nameHtml(o,m)}</td><td>${typeTag(m)}</td>
+    <td class="r">${amtHtml(o,m)}</td>
+    <td class="c">${m.paid?yes:no}</td><td class="c">${m.nc?yes:no}</td></tr>`).join('');
+  return `<table><thead><tr><th>Fecha</th><th>Nombre</th><th>Tipo</th><th class="r">Importe</th><th class="c">Pagado</th><th class="c">No contar</th></tr></thead><tbody>${rows||'<tr><td colspan="6" style="color:var(--faint)">Sin movimientos</td></tr>'}</tbody></table>`;
+}
+function cal(o){
+  return `<div class="cal">${[3,4].map(day => {
+    const list = MV.filter(m => m.day===day && visible(m));
+    const tot = list.filter(m=>!m.nc).reduce((s,m)=>s+m.amt,0);
+    return `<div class="day"><div class="dayh"><span class="mono ${tot>=0?'pos':'neg'}">${list.length?fmt(tot):''}</span><b>${day}</b></div>
+      ${list.map(m => `<div class="chipm ${st(m)}">${o.corner?o.corner(m):''}
+        <span class="n">${o.pre?o.pre(m):''}<span style="overflow:hidden;text-overflow:ellipsis">${m.name}</span>${o.name?o.name(m):''}</span>
+        <span class="a">${amtHtml(o,m)}</span>
+        <span class="t" style="background:${m.color}22;color:${m.color}">${m.type}</span></div>`).join('')}</div>`;
+  }).join('')}</div>`;
+}
+function kanban(o){
+  const list = MV.filter(visible);
+  const tot = list.filter(m=>!m.nc).reduce((s,m)=>s+m.amt,0);
+  return `<div class="kcol-h"><span>Noviembre<small>${list.length} mov.</small></span><span class="mono ${tot>=0?'pos':'neg'}">${fmt(tot)}</span></div>
+    ${list.map(m => `<div class="krow ${st(m)}">${o.corner?o.corner(m):''}<span class="d">${m.d}</span>
+      <span class="nmw">${o.pre?o.pre(m):''}<span style="overflow:hidden;text-overflow:ellipsis">${m.name}</span>${o.name?o.name(m):''}</span>${amtHtml(o,m)}</div>`).join('')}`;
+}
+
+function render(){
+  document.getElementById('options').innerHTML = OPTS.map(o => `
+  <section class="opt v${o.id}">
+    <div class="opt-head"><span class="num">${o.id}</span><h3>${o.t}</h3></div>
+    <p class="desc">${o.d}</p>
+    <div class="pc"><span class="p">＋ ${o.p}</span><span class="c">− ${o.c}</span></div>
+    <div class="views">
+      <div><div class="view-label">${ic('table')}Tabla</div><div class="panel" style="overflow-x:auto">${table(o)}</div></div>
+      <div><div class="view-label">${ic('cal')}Calendario</div><div class="panel">${cal(o)}</div></div>
+      <div><div class="view-label">${ic('grid')}Kanban</div><div class="panel">${kanban(o)}</div></div>
+    </div>
+  </section>`).join('');
+}
+
+/* barra */
+const nU = MV.filter(m=>!m.paid).length, nN = MV.filter(m=>m.nc).length;
+document.getElementById('ic-cal').innerHTML = ic('cal');
+document.getElementById('ic-tab').innerHTML = ic('table');
+document.getElementById('ic-kan').innerHTML = ic('grid');
+document.getElementById('b-search').innerHTML = ic('search');
+document.getElementById('b-sort').innerHTML = ic('sort');
+document.getElementById('b-filter').innerHTML = ic('filter');
+document.getElementById('b-new').innerHTML = ic('plus');
+const qU = document.getElementById('q-u'), qN = document.getElementById('q-n');
+qU.innerHTML = ic('clock') + `<span class="cnt">${nU}</span>`;
+qN.innerHTML = ic('eyeoff') + `<span class="cnt">${nN}</span>`;
+qU.onclick = () => { fU=!fU; qU.classList.toggle('on',fU); render(); };
+qN.onclick = () => { fN=!fN; qN.classList.toggle('on',fN); render(); };
+
+/* tema */
+const tb = document.getElementById('themeBtn');
+function setTheme(t){ document.documentElement.dataset.theme=t; tb.innerHTML = ic(t==='dark'?'sun':'moon'); }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+tb.onclick = () => setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+
+render();
+</script>
+</body>
+</html>

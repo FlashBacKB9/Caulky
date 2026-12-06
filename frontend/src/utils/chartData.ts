@@ -163,7 +163,19 @@ export function computeChartData(
   // Los gastos se pintan en positivo; con «todos» el neto conserva su signo, salvo con valores en positivo
   const keepSign = keepsSign(def)
   const absolute = def.metric !== 'count' && def.sign === 'all' && !keepSign
-  const norm = (v: number) => absolute ? Math.abs(v) : def.metric !== 'count' && def.sign === 'expense' ? 0 - v : v
+  // Con valores en positivo, cada serie de gasto se gira de signo y la de ingreso se queda igual: así una
+  // devolución sigue restando dentro de su categoría. Solo se usa el valor absoluto donde la serie mezcla
+  // ingresos y gastos (total, por cuenta) o no tiene categoría.
+  function seriesIsIncome(key: string): boolean | null {
+    if (key === NONE_KEY) return null
+    if (def.splitBy === 'group') return groupById[+key]?.name === 'Ingreso'
+    if (def.splitBy === 'type')  return groupById[typeToGroup[+key]]?.name === 'Ingreso'
+    return null
+  }
+  const norm = (v: number, key: string) => {
+    if (absolute) { const inc = seriesIsIncome(key); return inc === null ? Math.abs(v) : inc ? v : 0 - v }
+    return def.metric !== 'count' && def.sign === 'expense' ? 0 - v : v
+  }
 
   // Collect unique keys in appearance order
   const keyOrder: string[] = []; const keySeen = new Set<string>()
@@ -175,8 +187,8 @@ export function computeChartData(
     // size: tamaño del sector en donut/tarta, que no admiten negativos
     const data = keyOrder.map(key => {
       const info = baseInfo(key); const ov = overrideMap[key]
-      const value = norm(byKey[key] ?? 0)
-      return { name: info.label, value, size: keepSign ? Math.abs(value) : value, color: overrideColor(ov, byAccount) ?? info.color }
+      const value = norm(byKey[key] ?? 0, key)
+      return { name: info.label, value, size: keepSign ? Math.abs(value) : Math.max(0, value), color: overrideColor(ov, byAccount) ?? info.color }
     }).sort((a, b) => b.size - a.size)
     return { data, series: keyOrder.map(makeSeries) }
   }
@@ -198,7 +210,7 @@ export function computeChartData(
     byBucket[bucket][k] = (byBucket[bucket][k] ?? 0) + val(mv, `${bucket}|${k}`)
   }
   const data = xBuckets.map(({ key, label }) => ({
-    x: label, ...Object.fromEntries(keyOrder.map(k => [k, norm(byBucket[key]?.[k] ?? 0)]))
+    x: label, ...Object.fromEntries(keyOrder.map(k => [k, norm(byBucket[key]?.[k] ?? 0, k)]))
   }))
   return { data, series: keyOrder.map(makeSeries) }
 }

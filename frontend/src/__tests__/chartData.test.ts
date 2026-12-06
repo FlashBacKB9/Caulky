@@ -225,6 +225,32 @@ describe('computeChartData – valores en positivo con «todos»', () => {
     expect(none.data.map(d => [d.name, d.value])).toEqual([['Ingreso', 1500], ['Alimentación', 400]])
   })
 
+  test('una devolución resta dentro de su categoría en vez de sumarse como gasto', () => {
+    const conDevolucion = [
+      ...mvs,
+      mv(3, { dinero: -3000, date: '2024-04-10', movement_type_id: 1 }),
+      mv(4, { dinero: 3000,  date: '2024-11-10', movement_type_id: 1 }),
+      mv(5, { dinero: -200,  date: '2024-11-20', movement_type_id: 1 }),
+    ]
+    for (const splitBy of ['group', 'type'] as const) {
+      const { data } = computeChartData(def({ sign: 'all', splitBy }), conDevolucion, T2G, GROUPS_IE, TYPES, ACCOUNTS)
+      const k = splitBy === 'group' ? '10' : '1'
+      expect(data[3][k]).toBe(3000)
+      expect(data[10][k]).toBe(-2800)
+      expect(data[2][splitBy === 'group' ? '30' : '3']).toBe(1500)
+    }
+    // En donut el sector de una categoría en negativo no se pinta
+    const none = computeChartData(def({ sign: 'all', splitBy: 'group', xAxis: 'none' }),
+      [mv(1, { dinero: -100, movement_type_id: 1 }), mv(2, { dinero: 300, movement_type_id: 1 })], T2G, GROUPS_IE, TYPES, ACCOUNTS)
+    expect(none.data[0].value).toBe(-200)
+    expect(none.data[0].size).toBe(0)
+  })
+
+  test('sin categoría o por cuenta se sigue usando el valor absoluto', () => {
+    const { data } = computeChartData(def({ sign: 'all', splitBy: 'none' }), mvs, T2G, GROUPS_IE, TYPES, ACCOUNTS)
+    expect(data[2]['__total__']).toBe(1100)
+  })
+
   test('con la opción desmarcada el gasto va por debajo del cero', () => {
     const { data } = computeChartData(def({ sign: 'all', splitBy: 'group', absolute: false }), mvs, T2G, GROUPS_IE, TYPES, ACCOUNTS)
     expect(data[2]['10']).toBe(-400)

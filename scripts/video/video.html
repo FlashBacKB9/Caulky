@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Caulky · lanzamiento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=block" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f1ece2; --ink: #1c1b18; --ink2: #6f6a60; --navy: #0f172a;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; }
+  #root {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--paper); font-family: var(--mono); color: var(--ink);
+  }
+  .abs { position: absolute; left: 0; top: 0; }
+
+  /* papel: pauta de libro de cuentas */
+  #ledger {
+    width: 1920px; height: 1200px;
+    background:
+      linear-gradient(90deg, transparent 0 118px, rgba(214,90,80,.22) 118px 120px, transparent 120px),
+      repeating-linear-gradient(0deg, transparent 0 47px, rgba(70,110,160,.10) 47px 48px);
+  }
+  #grain {
+    width: 2100px; height: 1300px; opacity: .55; mix-blend-mode: multiply; pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .42  0 0 0 0 .38  0 0 0 .22 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>");
+  }
+
+  /* ticket */
+  .receipt {
+    width: 620px; background: #fffdf8; padding: 34px 40px 40px;
+    box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 18px 40px rgba(60,45,20,.14);
+    font-size: 25px; line-height: 46px; letter-spacing: .5px; overflow: hidden;
+  }
+  .receipt .ln { display: flex; justify-content: space-between; white-space: pre; height: 46px; }
+  .receipt .ln.c { justify-content: center; }
+  .receipt .dots { flex: 1; overflow: hidden; color: #b9b2a5; margin: 0 8px; }
+  .zig { height: 18px; width: 100%;
+    background: linear-gradient(-45deg, transparent 12px, #fffdf8 0) 0 0 / 24px 18px repeat-x,
+                linear-gradient(45deg, transparent 12px, #fffdf8 0) 0 0 / 24px 18px repeat-x; }
+  #slot {
+    left: 560px; top: 62px; width: 800px; height: 40px; border-radius: 12px;
+    background: linear-gradient(#2a2925, #121110); box-shadow: 0 10px 24px rgba(0,0,0,.22);
+  }
+  #slot::after {
+    content: ''; position: absolute; left: 70px; right: 70px; top: 26px; height: 6px; border-radius: 3px; background: #050505;
+  }
+
+  /* columnas de categorías */
+  .col-h {
+    font-size: 19px; font-weight: 600; padding: 9px 14px; border-radius: 10px; color: #fff; white-space: nowrap;
+  }
+  .card {
+    width: 238px; background: #fff; border-radius: 10px; padding: 10px 14px 10px 16px;
+    font-size: 18px; line-height: 26px; box-shadow: 0 6px 16px rgba(40,30,10,.10);
+    border-left: 5px solid #999; white-space: nowrap; overflow: hidden;
+  }
+  .card .amt { font-weight: 600; }
+
+  /* logo */
+  #logoSq {
+    width: 200px; height: 200px; border-radius: 46px; background: var(--navy);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 30px 60px rgba(15,23,42,.30);
+  }
+  #word { font-size: 150px; font-weight: 700; letter-spacing: -4px; white-space: nowrap; }
+  #tagline { font-size: 30px; color: var(--ink2); white-space: nowrap; letter-spacing: 1px; }
+  .chip { width: 16px; height: 34px; border-radius: 3px; }
+
+  /* ventana de la app */
+  #stage { perspective: 2400px; width: 1920px; height: 1080px; }
+  #win {
+    left: 104px; top: 40px; width: 1376px; height: 860px; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 2px 0 rgba(0,0,0,.05), 0 40px 90px rgba(50,35,10,.28), 0 0 0 1px rgba(0,0,0,.06);
+    background: #f9fafb; transform-origin: 50% 50%;
+  }
+  #vp { width: 1600px; height: 1000px; transform-origin: 0 0; transform: scale(.86); position: relative; overflow: hidden; }
+  #cam { width: 1600px; height: 1000px; transform-origin: 0 0; }
+  #cam img { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; display: none; }
+  #ov { width: 1600px; height: 1000px; pointer-events: none; }
+  .ripple { position: absolute; border-radius: 50%; border: 3px solid #3b82f6; }
+  .hl { position: absolute; border-radius: 10px; border: 3px solid #f59e0b; background: rgba(245,158,11,.10); }
+  .call { position: absolute; white-space: nowrap; font-size: 25px; color: #fff; }
+  .call b { font-weight: 600; }
+  .call span { color: #cbd5e1; }
+
+  #cursor { width: 34px; height: 44px; filter: drop-shadow(0 4px 6px rgba(0,0,0,.3)); }
+
+  /* resguardo con el nombre del menú */
+  #tag {
+    left: 1516px; top: 40px; width: 360px; transform-origin: 50% 0;
+  }
+  #tag .paper { background: #fffdf8; padding: 18px 22px 8px; box-shadow: 0 14px 30px rgba(60,45,20,.22); }
+  #tag .no { font-size: 17px; color: var(--ink2); letter-spacing: 2px; display: flex; justify-content: space-between; }
+  #tag .name { font-size: 31px; font-weight: 700; line-height: 40px; margin-top: 8px; }
+  #tag .desc { font-size: 19px; line-height: 27px; color: var(--ink2); margin: 12px 0 10px; border-top: 2px dashed #d6cfc2; padding-top: 12px; }
+  #tag .zig { height: 14px; background: linear-gradient(-45deg, transparent 10px, #fffdf8 0) 0 0 / 20px 14px repeat-x,
+                linear-gradient(45deg, transparent 10px, #fffdf8 0) 0 0 / 20px 14px repeat-x; }
+
+  /* subtítulos */
+  #sub {
+    left: 160px; top: 958px; width: 1600px; text-align: center; font-size: 30px; font-weight: 500;
+    line-height: 46px;
+  }
+  #sub .bg { display: inline; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 6px 20px; background: rgba(28,27,24,.92); color: #fffdf8; border-radius: 6px; }
+  #sub .caret { display: inline-block; width: 14px; height: 30px; background: #f59e0b; vertical-align: -4px; margin-left: 4px; }
+
+  #flash { width: 1920px; height: 1080px; background: #fff; pointer-events: none; }
+  #vignette { width: 1920px; height: 1080px; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(80,60,20,.16) 100%); }
+
+  .barcode { height: 70px; display: flex; gap: 0; margin: 10px auto 0; justify-content: center; }
+  .barcode i { display: block; height: 100%; background: var(--ink); }
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="world" class="abs" style="width:1920px;height:1080px">
+    <div id="ledger" class="abs"></div>
+  </div>
+
+  <!-- intro: ticket + columnas + logo -->
+  <div id="intro" class="abs" style="width:1920px;height:1080px">
+    <div id="paperClip" class="abs" style="left:610px;top:82px;width:700px;height:1000px;overflow:hidden">
+      <div id="recWrap" class="abs" style="left:40px;top:0"><div id="receipt" class="receipt"></div><div class="zig"></div></div>
+    </div>
+    <div id="slot" class="abs"></div>
+    <div id="cols" class="abs"></div>
+    <div id="confetti" class="abs"></div>
+    <div id="logo" class="abs" style="width:1920px;height:1080px">
+      <div id="logoSq" class="abs">
+        <svg width="132" height="132" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path id="w1" pathLength="1" d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/>
+          <path id="w2" pathLength="1" d="M3 5v14a2 2 0 0 0 2 2h16v-5"/>
+          <path id="w3" pathLength="1" d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>
+        </svg>
+      </div>
+      <div id="word" class="abs"></div>
+      <div id="tagline" class="abs">finanzas personales · autoalojadas</div>
+    </div>
+  </div>
+
+  <!-- la app -->
+  <div id="stage" class="abs">
+    <div id="win" class="abs">
+      <div id="vp">
+        <div id="cam" class="abs">
+          <div id="imgs"></div>
+          <div id="ov" class="abs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="tag" class="abs"><div class="paper"><div class="no"><span id="tagNo"></span><span>CAULKY</span></div><div class="name" id="tagName"></div><div class="desc" id="tagDesc"></div></div><div class="zig"></div></div>
+  <svg id="cursor" class="abs" viewBox="0 0 24 31"><path d="M2 2 L2 25 L8 19.5 L12.2 29 L16 27.3 L11.9 18 L20 18 Z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+
+  <!-- final -->
+  <div id="outro" class="abs" style="width:1920px;height:1080px">
+    <div id="paperClip2" class="abs" style="left:240px;top:150px;width:700px;height:760px;overflow:hidden;transform:scale(1.18);transform-origin:0 0">
+      <div id="recWrap2" class="abs" style="left:40px;top:0"><div id="receipt2" class="receipt"></div><div class="zig"></div></div>
+    </div>
+    <div id="slot2" class="abs" style="left:200px;top:128px;width:840px;height:40px;border-radius:12px;background:linear-gradient(#2a2925,#121110);box-shadow:0 10px 24px rgba(0,0,0,.22)"></div>
+    <div id="endLogo" class="abs" style="width:1920px;height:1080px">
+      <div id="endSq" class="abs" style="width:150px;height:150px;border-radius:34px;background:var(--navy);display:flex;align-items:center;justify-content:center;box-shadow:0 24px 50px rgba(15,23,42,.3)">
+        <svg width="98" height="98" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>
+        </svg>
+      </div>
+      <div id="endWord" class="abs" style="font-size:124px;font-weight:700;letter-spacing:-3px;white-space:nowrap">Caulky</div>
+      <div id="endTag" class="abs" style="font-size:40px;font-weight:500;white-space:nowrap">Cada euro, en su sitio.</div>
+      <div id="endUrl" class="abs" style="font-size:26px;color:var(--ink2);white-space:nowrap">github.com/FlashBacKB9/Caulky · voz: ElevenLabs</div>
+    </div>
+  </div>
+
+  <div id="grain" class="abs"></div>
+  <div id="vignette" class="abs"></div>
+  <div id="sub" class="abs"></div>
+  <div id="flash" class="abs"></div>
+</div>
+
+<script>
+// Vídeo de lanzamiento de Caulky. render(t) deja el DOM tal como debe verse en
+// el segundo t; render.py hace una captura por fotograma y le pone music.wav.
+// 96 BPM: un tiempo = 0,625 s, un compás = 2,5 s; los cambios caen en compás.
+// Todo lo que sale dentro de la ventana son capturas reales de Caulky (capture.py).
+const BOXES = __BOXES__;
+const IMGS = __IMGS__;
+const TL = __TIMELINE__;          // narration.py: escenas, frases y subtítulos
+const SC = Object.fromEntries(TL.scenes.map(x => [x.id, x]));
+const DURATION = TL.total, OUT = TL.outro, END = TL.end;
+
+// ------------------------------------------------------------ utilidades
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+const eo = x => 1 - Math.pow(1 - x, 3);
+const eo5 = x => 1 - Math.pow(1 - x, 5);
+const ei = x => x * x * x;
+const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = x => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const $ = id => document.getElementById(id);
+const S = (el, css) => { for (const k in css) el.style[k] = css[k]; };
+const show = (el, on) => { el.style.display = on ? '' : 'none'; };
+
+// centro de una caja de boxes.json (px de la ventana de 1600×1000)
+const C = k => { const b = BOXES[k]; if (!b) throw new Error('caja ' + k); return [b[0] + b[2] / 2, b[1] + b[3] / 2]; };
+
+// ------------------------------------------------------------ subtítulos
+const SUBS = TL.subs;
+
+function renderSub(t) {
+  const el = $('sub');
+  const s = SUBS.find(([a, b]) => t >= a && t < b);
+  if (!s || t < s[0] + 0.03) { el.innerHTML = ''; return; }
+  const [a, b, txt] = s;
+  // se imprime como en un ticket: carácter a carácter, rápido
+  const n = Math.floor(clamp((t - a) / Math.min(0.55, (b - a) * 0.3)) * txt.length);
+  const out = clamp((b - t) / 0.15);
+  const caret = n < txt.length ? '<span class="caret"></span>' : '';
+  el.innerHTML = `<span class="bg">${txt.slice(0, n)}${caret}</span>`;
+  el.style.opacity = out;
+}
+
+// ------------------------------------------------------------ intro: el ticket
+const MOVS = [
+  ['01/10', 'MERCADONA', '-64,30', 'Alimentación'],
+  ['02/10', 'SUMINISTROS', '-92,15', 'Vivienda'],
+  ['03/10', 'NÓMINA', '+2.079,09', 'Ingreso'],
+  ['03/10', 'GASOLINA', '-51,80', 'Transporte'],
+  ['04/10', 'CENA CON AMIGOS', '-38,50', 'Alimentación'],
+  ['04/10', 'NETFLIX', '-17,99', 'Suscripciones'],
+  ['04/10', 'SPOTIFY', '-10,99', 'Suscripciones'],
+  ['05/10', 'ALQUILER', '-750,00', 'Vivienda'],
+  ['06/10', 'LIDL', '-47,25', 'Alimentación'],
+  ['06/10', 'CINE', '-19,00', 'Ocio'],
+  ['07/10', 'FARMACIA', '-12,40', 'Salud'],
+];
+// colores de los grupos que crea el seeder de demo (backend/app/routers/demo.py)
+const CATS = [
+  ['Ingreso', '#22c55e'], ['Vivienda', '#f97316'], ['Alimentación', '#eab308'],
+  ['Transporte', '#8b5cf6'], ['Suscripciones', '#6366f1'], ['Ocio', '#ec4899'], ['Salud', '#10b981'],
+];
+const PRINT = i => 0.55 + i * TL.print_step;   // la línea i sale de la impresora (igual que music.py)
+const LINE_H = 46;
+
+const rec = $('receipt');
+rec.innerHTML =
+  `<div class="ln c" style="font-weight:700">MOVIMIENTOS · OCT 2026</div>` +
+  `<div class="ln c" style="color:#9c958a">- - - - - - - - - - - - - - - - - -</div>` +
+  MOVS.map(([d, n, a]) => `<div class="ln mv"><span>${d}  ${n}</span><span class="dots">........................................</span><span>${a}</span></div>`).join('');
+const recLines = [...rec.querySelectorAll('.ln')];
+
+// columnas tipo kanban, una por grupo
+const COL_W = 252, COL_GAP = 12, COL_X0 = (1920 - (CATS.length * COL_W + (CATS.length - 1) * COL_GAP)) / 2, COL_Y = 300;
+const colsEl = $('cols');
+const colHeads = CATS.map(([name, color], i) => {
+  const h = document.createElement('div');
+  h.className = 'col-h abs';
+  h.textContent = name;
+  S(h, { background: color, left: (COL_X0 + i * (COL_W + COL_GAP)) + 'px', top: COL_Y + 'px' });
+  colsEl.appendChild(h);
+  return h;
+});
+const perCat = {};
+const cards = MOVS.map(([d, n, a, cat], i) => {
+  const ci = CATS.findIndex(c => c[0] === cat);
+  const slot = perCat[cat] = (perCat[cat] || 0) + 1;
+  const el = document.createElement('div');
+  el.className = 'card abs';
+  const pretty = n.charAt(0) + n.slice(1).toLowerCase();
+  el.innerHTML = `<div>${pretty}</div><div class="amt" style="color:${a[0] === '+' ? '#16a34a' : '#dc2626'}">${a} €</div>`;
+  el.style.borderLeftColor = CATS[ci][1];
+  colsEl.appendChild(el);
+  return { el, i, tx: COL_X0 + ci * (COL_W + COL_GAP) + 7, ty: COL_Y + 62 + (slot - 1) * 84 };
+});
+
+// confeti con los colores de las categorías
+const confEl = $('confetti');
+const CONF = Array.from({ length: 70 }, (_, i) => {
+  const el = document.createElement('div');
+  el.className = 'chip abs';
+  el.style.background = CATS[i % CATS.length][1];
+  confEl.appendChild(el);
+  const ang = rnd(i) * Math.PI * 2, sp = 380 + rnd(i + 50) * 900;
+  return { el, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 380, rot: rnd(i + 9) * 720 - 360, w: 10 + rnd(i + 3) * 12 };
+});
+
+const WORD = 'Caulky';
+const SORT = TL.sort, LOGO = TL.logo, APP = TL.app;
+const WX = 104, WY = 40, WS = 0.86, WW = 1376, WH = 860;   // ventana de la app en pantalla
+
+function renderIntro(t) {
+  const on = t < APP + 1.0;
+  show($('intro'), on);
+  if (!on) return;
+
+  // ticket: el papel sale de la ranura; lo último impreso queda pegado a ella
+  const printed = MOVS.length + 2;
+  let fed = 0;
+  for (let i = 0; i < printed; i++) fed += LINE_H * eo(prog(t, PRINT(i), PRINT(i) + 0.32));
+  const tear = prog(t, SORT - 0.05, SORT + 0.5);
+  const fall = ei(tear) * 60;
+  rec.style.height = (34 + fed + 6 + 34 * prog(t, PRINT(printed - 1), PRINT(printed - 1) + 0.4)) + 'px';
+  S($('recWrap'), { top: fall + 'px', transform: `rotate(${tear * 2.5}deg)`, opacity: 1 - prog(t, SORT + 1.2, SORT + 1.8) });
+  recLines.forEach((ln, i) => {
+    let o = t >= PRINT(i) ? 1 : 0;
+    if (i >= 2) o *= 1 - prog(t, SORT + 0.2 + (i - 2) * 0.09, SORT + 0.32 + (i - 2) * 0.09);
+    ln.style.opacity = o;
+  });
+  $('slot').style.opacity = 1 - prog(t, SORT + 0.4, SORT + 1.0);
+  S($('slot'), { transform: `translateY(${-eo(prog(t, SORT + 0.4, SORT + 1.0)) * 140}px)` });
+  // leve acercamiento mientras imprime
+  const zoom = 1 + 0.05 * eio(prog(t, 0, SORT));
+  S($('paperClip'), { transform: `scale(${zoom})`, transformOrigin: '50% 0' });
+
+  // columnas: cada línea vuela a la de su categoría
+  const colIn = prog(t, SORT + 0.15, SORT + 0.6);
+  const gather = prog(t, LOGO - 0.32, LOGO);
+  colHeads.forEach((h, i) => {
+    const p = eo(prog(t, SORT + 0.1 + i * 0.06, SORT + 0.5 + i * 0.06));
+    S(h, { opacity: p * (1 - gather), transform: `translateY(${(1 - p) * -30}px) scale(${1 - ei(gather) * 0.6})` });
+  });
+  cards.forEach(c => {
+    const st = SORT + 0.25 + c.i * 0.09;
+    const p = eo5(prog(t, st, st + 0.75));
+    // sale de su línea del ticket
+    const lineY = 82 + ei(prog(t, SORT - 0.05, SORT + 0.5)) * 60 + 34 + (c.i + 2) * LINE_H;
+    const sx = 650, sy = lineY;
+    const arc = Math.sin(p * Math.PI) * -120;
+    let x = lerp(sx, c.tx, p), y = lerp(sy, c.ty, p) + arc;
+    // al final todo se recoge hacia el centro, donde nace el logo
+    const g = ei(gather);
+    x = lerp(x, 960 - 119, g); y = lerp(y, 540 - 30, g);
+    S(c.el, {
+      left: x + 'px', top: y + 'px', opacity: t < st ? 0 : (1 - prog(t, LOGO - 0.08, LOGO)),
+      transform: `rotate(${(1 - p) * (rnd(c.i) * 16 - 8)}deg) scale(${lerp(0.92, 1, p) * (1 - g * 0.7)})`,
+    });
+  });
+  void colIn;
+
+  // logo
+  const lp = prog(t, LOGO - 0.02, LOGO + 0.5);
+  const toApp = eio(prog(t, APP - 0.1, APP + 0.75));
+  show($('logo'), t >= LOGO - 0.02);
+  const wordW = 6 * 90;
+  const groupW = 200 + 50 + wordW;
+  const gx = 960 - groupW / 2;
+  // en el paso a la app, el cuadrado va al logo de la barra lateral (ventana a 0,9)
+  const sqX = lerp(gx, WX + WS * 22, toApp), sqY = lerp(540 - 160, WY + WS * 22, toApp);
+  const sqS = lerp(back(lp), WS * 36 / 200, toApp);
+  S($('logoSq'), { left: sqX + 'px', top: sqY + 'px', transform: `scale(${sqS})`, transformOrigin: '0 0',
+                   opacity: 1 - prog(t, APP + 0.55, APP + 0.8) });
+  ['w1', 'w2', 'w3'].forEach((id, i) => {
+    $(id).style.strokeDashoffset = 1 - eo(prog(t, LOGO + 0.05 + i * 0.12, LOGO + 0.6 + i * 0.12));
+    $(id).style.strokeDasharray = 1;
+  });
+  const nChars = Math.round(prog(t, LOGO + 0.25, LOGO + 0.85) * WORD.length);
+  $('word').innerHTML = WORD.slice(0, nChars) + (nChars < WORD.length && t > LOGO + 0.2 ? '<span style="color:#f59e0b">▌</span>' : '');
+  S($('word'), { left: (gx + 250) + 'px', top: (540 - 160 + 6) + 'px', opacity: 1 - toApp * 1.6,
+                 transform: `translateY(${-toApp * 60}px)` });
+  const tg = eo(prog(t, LOGO + 0.9, LOGO + 1.4));
+  S($('tagline'), { left: (gx + 254) + 'px', top: (540 + 30) + 'px', opacity: tg * (1 - toApp * 1.6),
+                    transform: `translateY(${(1 - tg) * 16 - toApp * 60}px)` });
+
+  // confeti
+  const ct = t - LOGO;
+  show(confEl, ct > 0 && ct < 2.2);
+  if (ct > 0) CONF.forEach(c => {
+    const x = 960 + c.vx * ct * 0.9, y = 540 + c.vy * ct + 900 * ct * ct;
+    S(c.el, { left: x + 'px', top: y + 'px', width: c.w + 'px', transform: `rotate(${c.rot * ct}deg)`,
+              opacity: 1 - prog(ct, 1.2, 2.0) });
+  });
+}
+
+// ------------------------------------------------------------ la app
+// Cada escena dura lo que dice el narrador (timeline.json). Los tiempos de dentro
+// se escriben relativos: un número >= 0 cuenta desde el corte, uno negativo desde
+// el final de la escena, y 'L1+0.3' desde que empieza su segunda frase.
+const imgEls = {};
+for (const name of IMGS) {
+  const im = document.createElement('img');
+  im.src = `data/shots/${name}.png`;
+  $('imgs').appendChild(im);
+  imgEls[name] = im;
+}
+window.READY = Promise.all(Object.values(imgEls).map(im => im.decode()));
+
+const F = [800, 500, 1];
+const SPEC = [
+  { id: 'inicio', tag: ['Inicio', 'Saldo, ingresos, gastos y ahorro; presupuestos y gráficos donde tú quieras.'],
+    shots: [[0, 'dashboard']],
+    cam: [[0, F], [1.0, F], ['L0+0.5', [935, 175, 1.6]], ['L1-0.3', [935, 185, 1.62]], ['L1+0.4', [470, 560, 1.4]],
+          ['L1+2.0', [1080, 560, 1.22]], [-0.8, [1080, 580, 1.22]], [-0.1, F]],
+    hovers: [['L0+0.9', [700, 175]], ['L1+0.6', [450, 330]], ['L1+2.3', [1150, 520]], [-0.25, [150, 152]]] },
+  { id: 'movimientos', nav: 'Movimientos', tag: ['Movimientos', 'Calendario, tabla y kanban. Filtros, notas, etiquetas y adjuntos.'],
+    shots: [[0.22, 'mov-calendar'], ['L0+1.1', 'mov-table'], ['L0+2.1', 'mov-kanban'], ['L1-0.25', 'mov-new']],
+    clicks: [['L0+0.98', 'view:tabla'], ['L0+1.98', 'view:kanban'], ['L1-0.37', 'nuevo']],
+    cam: [[0, F], ['L1-0.1', F], ['L1+0.5', [800, 520, 1.12]], [-0.6, [800, 520, 1.12]], [-0.1, F]] },
+  { id: 'cuentas', nav: 'Cuentas', tag: ['Cuentas', 'Patrimonio total, composición y la depreciación del coche.'],
+    focus: [[760, 220, 1.55], [760, 330, 1.4]] },
+  { id: 'annual', nav: 'Finanzas del Año', tag: ['Finanzas del Año', 'Cada categoría, mes a mes, con su media. Exportable a CSV.'],
+    focus: [[900, 380, 1.32], [1000, 420, 1.32]] },
+  { id: 'charts', nav: 'Gráficos', tag: ['Gráficos', 'Tus propios gráficos: métrica, eje, periodo y filtros.'],
+    shots: [[0.22, 'charts'], ['L1-0.18', 'comparaciones']], clicks: [['L1-0.3', 'nav:Comparaciones']],
+    tags: [['L1-0.3', ['Comparaciones', 'Dos años lado a lado o superpuestos.']]],
+    cam: [[0, F], [0.6, F], [1.2, [900, 430, 1.15]], ['L1-0.7', [900, 430, 1.15]], ['L1-0.4', F], ['L1+0.3', F],
+          ['L1+1.0', [900, 560, 1.2]], [-0.6, [900, 560, 1.2]], [-0.1, F]] },
+  { id: 'gastos', nav: 'Control de Gastos', tag: ['Control de Gastos e Ingresos', 'Evolución mensual por tipo y todas tus suscripciones.'],
+    shots: [[0.22, 'gastos'], ['L1-0.08', 'gastos-subs']], clicks: [['L1-0.2', 'subs-tab']],
+    cam: [[0, F], [0.6, F], [1.3, [930, 720, 1.3]], ['L1-0.7', [930, 700, 1.32]], ['L1-0.4', F], ['L1+0.3', F],
+          ['L1+1.0', [930, 430, 1.3]], [-0.6, [930, 440, 1.32]], [-0.1, F]] },
+  { id: 'budgets', nav: 'Presupuestos', tag: ['Presupuestos', 'Mensuales, semanales, anuales o por fechas.'],
+    focus: [[935, 190, 1.25], [935, 200, 1.28]] },
+  { id: 'huchas', nav: 'Huchas', tag: ['Huchas', 'Objetivo, fecha y aportación mensual necesaria.'],
+    focus: [[720, 330, 1.6], [760, 340, 1.66]] },
+  { id: 'deudas', nav: 'Deudas', tag: ['Deudas', 'Cuadro de amortización y simulador de pagos anticipados.'],
+    shots: [[0.22, 'deudas'], [1.07, 'deudas-detail']], clicks: [[0.95, 'debt-card']],
+    cam: [[0, F], [1.3, F], [1.9, [935, 300, 1.25]], [-0.6, [935, 340, 1.25]], [-0.1, F]] },
+  { id: 'inversiones', nav: 'Inversiones', tag: ['Inversiones', 'Fondos con su valor, su ganancia y el precio de Yahoo Finance.'],
+    focus: [[935, 210, 1.25], [935, 240, 1.28]] },
+  { id: 'analisis', nav: 'Análisis', tag: ['Análisis', 'Salud financiera, regla 50/30/20 y mapa de calor de gastos.'],
+    cam: [[0, F], [0.6, F], [1.3, [940, 430, 1.25]], ['L1-0.2', [940, 430, 1.25]], ['L1+0.4', [900, 490, 1.7]],
+          [-0.6, [900, 500, 1.72]], [-0.1, F]] },
+  { id: 'proyeccion', nav: 'Proyección', tag: ['Proyección', 'Tu balance a largo plazo, a mano o con tus propios datos.'],
+    shots: [[0.22, 'proyeccion-manual'], [1.02, 'proyeccion']], clicks: [[0.9, 'misdatos']],
+    cam: [[0, F], [1.2, F], [1.9, [1170, 400, 1.4]], [-0.6, [1120, 480, 1.35]], [-0.1, F]] },
+  { id: 'tickets', nav: 'Tickets', tag: ['Tickets', 'Foto o PDF del ticket: productos, cantidades y categorías.'],
+    focus: [[940, 560, 1.45], [940, 600, 1.45]] },
+  { id: 'import', nav: 'Importar Excel', tag: ['Importar Excel', 'Archivo, columnas, importar. .xlsx y .csv.'],
+    focus: [[840, 320, 1.45], [860, 330, 1.45]] },
+  { id: 'menu', tag: ['Y además…', 'Más cosas del menú lateral.'],
+    cam: [[0, F], [0.6, [640, 640, 1.3]], [-0.6, [640, 640, 1.3]], [-0.1, F]],
+    menu: [['L0+1.0', 'Documentación', 'la guía completa, también para tu IA'],
+           ['L0+2.3', 'Consultor IA', 'pregúntale a una IA por tus finanzas'],
+           ['L0+4.0', 'Calculadora', 'flotante, encima de cualquier pantalla']] },
+  { id: 'apariencia', nav: 'Configuración', tag: ['Configuración', 'Apariencia: tema, moneda, formato de fecha e idioma.'],
+    shots: [[0.22, 'settings'], [0.92, 'settings-apariencia'], ['L1', 'settings-apariencia-light']],
+    clicks: [[0.8, 'tab:Apariencia'], [1.6, 'dark-btn']],
+    wipe: { at: 1.72, dur: 0.65, from: 'settings-apariencia', to: 'settings-apariencia-light' },
+    cam: [[0, F], ['L1-0.1', F], ['L1+0.5', [620, 650, 1.4]], ['L1+1.6', [640, 320, 1.45]], [-0.6, [640, 320, 1.45]], [-0.1, F]],
+    hovers: [['L1+0.7', [820, 678]], ['L1+1.9', [560, 320]]] },
+  { id: 'api', tag: ['Configuración', 'API: claves para consultar y modificar tus datos.'],
+    shots: [[0.22, 'settings-api-light']], clicks: [[0.1, 'tab:API']],
+    focus: [[650, 460, 1.45], [650, 520, 1.45]] },
+];
+
+// convierte los tiempos relativos de cada escena en absolutos
+const SWAPS = [], CLICKS = [], HOVERS = [], CAM = [], MENU = [], TAGS = [], WIPES = [];
+SPEC.forEach((sp, n) => {
+  const sc = SC[sp.id];
+  const at = x => {
+    if (typeof x === 'number') return x >= 0 ? sc.start + x : sc.end + x;
+    const m = /^L(\d)([+-][\d.]+)?$/.exec(x);
+    return sc.start + sc.lines[+m[1]] + (m[2] ? parseFloat(m[2]) : 0);
+  };
+  if (sp.nav) CLICKS.push([sc.start + 0.1, 'nav:' + sp.nav]);
+  (sp.shots || (sp.nav ? [[0.22, sp.id]] : [])).forEach(([x, s]) => SWAPS.push([at(x), s]));
+  (sp.clicks || []).forEach(([x, k]) => CLICKS.push([at(x), k]));
+  (sp.hovers || []).forEach(([x, p]) => HOVERS.push([at(x), p]));
+  const cam = sp.cam || [[0, F], [0.55, F], [1.35, sp.focus[0]], [-0.75, sp.focus[1]], [-0.1, F]];
+  cam.forEach(([x, p]) => CAM.push([at(x), ...p]));
+  if (sp.focus && !sp.hovers) HOVERS.push([sc.start + 1.6, [sp.focus[0][0] + 60, sp.focus[0][1] + 40]]);
+  (sp.menu || []).forEach(([x, label, desc]) => MENU.push([at(x), label, desc]));
+  TAGS.push([sc.start, ...sp.tag]);
+  (sp.tags || []).forEach(([x, tg]) => TAGS.push([at(x), ...tg]));
+  if (sp.wipe) WIPES.push({ ...sp.wipe, at: at(sp.wipe.at), until: sc.end });
+});
+SWAPS.sort((a, b) => a[0] - b[0]);
+CAM.sort((a, b) => a[0] - b[0]);
+TAGS.sort((a, b) => a[0] - b[0]);
+
+function camAt(t) {
+  if (t <= CAM[0][0]) return CAM[0].slice(1);
+  for (let i = 1; i < CAM.length; i++) {
+    if (t <= CAM[i][0]) {
+      const [t0, x0, y0, s0] = CAM[i - 1], [t1, x1, y1, s1] = CAM[i];
+      const p = eio(prog(t, t0, t1));
+      return [lerp(x0, x1, p), lerp(y0, y1, p), lerp(s0, s1, p)];
+    }
+  }
+  return CAM[CAM.length - 1].slice(1);
+}
+
+function camTransform(t) {
+  const [fx, fy, s] = camAt(t);
+  const tx = clamp(800 - fx * s, 1600 - 1600 * s, 0);
+  const ty = clamp(500 - fy * s, 1000 - 1000 * s, 0);
+  return { tx, ty, s };
+}
+
+const pt = p => typeof p === 'string' ? C(p) : p;
+
+// recorrido del cursor: llega a cada objetivo justo antes del clic
+const MARKS = [[APP + 0.4, [60, 980]],
+  ...CLICKS.map(([tc, p]) => [tc - 0.04, pt(p)]), ...HOVERS.map(([tc, p]) => [tc, pt(p)]),
+  ...MENU.map(([tc, label]) => [tc, C('nav:' + label)])].sort((a, b) => a[0] - b[0]);
+
+function cursorAt(t) {
+  for (let i = 1; i < MARKS.length; i++) {
+    const [t1, p1] = MARKS[i];
+    if (t <= t1) {
+      const [t0, p0] = MARKS[i - 1];
+      const travel = Math.min(0.55, (t1 - t0) * 0.8);
+      const p = eio(prog(t, t1 - travel, t1));
+      const lift = Math.sin(p * Math.PI) * -18;
+      return [lerp(p0[0], p1[0], p), lerp(p0[1], p1[1], p) + lift];
+    }
+  }
+  return MARKS[MARKS.length - 1][1];
+}
+
+const ov = $('ov');
+ov.innerHTML = `<div id="dim" class="abs" style="left:268px;top:0;width:1332px;height:1000px;background:rgba(2,6,23,.84)"></div>`
+  + `<div id="hl" class="hl"></div>`
+  + MENU.map((m, i) => `<div class="call" id="call${i}"><b>${m[1]}</b> <span>· ${m[2]}</span></div>`).join('')
+  + `<div id="rip" class="ripple"></div>`;
+
+function renderApp(t) {
+  const on = t >= APP - 0.05 && t < OUT + 1.6;
+  show($('stage'), on); show($('tag'), on && t >= APP + 0.6); show($('cursor'), on && t > APP + 0.4 && t < OUT + 0.2);
+  if (!on) return;
+
+  // entrada y salida de la ventana, en 3D
+  const ent = eo5(prog(t, APP - 0.05, APP + 0.95));
+  const ext = ei(prog(t, OUT, OUT + 1.0));
+  const rx = lerp(28, 0, ent) - ext * 22, ry = lerp(-14, 0, ent) + ext * 30;
+  const sc = lerp(0.62, 1, ent) * lerp(1, 0.55, ext);
+  const ty = lerp(140, 0, ent) - ext * 120;
+  const tx = -ext * 900;
+  const drift = Math.sin(t * 0.35) * 0.6;
+  S($('win'), {
+    transform: `translate(${tx}px, ${ty}px) rotateX(${rx}deg) rotateY(${ry + drift}deg) scale(${sc})`,
+    opacity: clamp(ent * 1.6) * (1 - prog(t, OUT + 0.6, OUT + 1.1)),
+  });
+
+  // captura visible (y barrido circular al cambiar de tema)
+  let cur = SWAPS[0];
+  for (const s of SWAPS) if (t >= s[0]) cur = s;
+  const wipe = WIPES.find(w => t >= w.at && t < w.until);
+  for (const [name, im] of Object.entries(imgEls)) {
+    im.style.display = (wipe ? name === wipe.from || name === wipe.to : name === cur[1]) ? 'block' : 'none';
+    im.style.clipPath = '';
+    im.style.zIndex = 0;
+    im.style.opacity = 1;
+  }
+  if (wipe) {
+    const [cx, cy] = C('dark-btn');
+    imgEls[wipe.to].style.clipPath = `circle(${eio(prog(t, wipe.at, wipe.at + wipe.dur)) * 1950}px at ${cx}px ${cy}px)`;
+    imgEls[wipe.to].style.zIndex = 1;
+  } else {
+    // el cambio de página entra con un pequeño fundido
+    const since = t - cur[0];
+    if (cur[0] > APP && since < 0.14) imgEls[cur[1]].style.opacity = 0.35 + 0.65 * (since / 0.14);
+  }
+
+  const cam = camTransform(t);
+  S($('cam'), { transform: `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.s})` });
+
+  // cursor (en coordenadas de pantalla); fuera de la ventana no existe
+  const [px, py] = cursorAt(t);
+  const sx = WX + WS * (cam.tx + px * cam.s), sy = WY + WS * (cam.ty + py * cam.s);
+  const inWin = Math.min(sx - WX + 10, WX + WW - sx, sy - WY + 10, WY + WH - sy);
+  const lastClick = CLICKS.filter(c => c[0] <= t).sort((a, b) => a[0] - b[0]).pop();
+  const press = lastClick ? 1 - 0.18 * Math.sin(Math.PI * clamp((t - lastClick[0]) / 0.16)) : 1;
+  S($('cursor'), { left: (sx - 4) + 'px', top: (sy - 3) + 'px', transform: `scale(${press})`, transformOrigin: '4px 3px',
+                   opacity: ent * (1 - prog(t, OUT - 0.1, OUT + 0.2)) * clamp(inWin / 30) });
+
+  // onda del clic
+  const rip = $('rip');
+  if (lastClick && t - lastClick[0] < 0.5) {
+    const [cx, cy] = pt(lastClick[1]);
+    const p = eo(clamp((t - lastClick[0]) / 0.5));
+    const r = 8 + p * 46;
+    S(rip, { display: 'block', left: (cx - r) + 'px', top: (cy - r) + 'px', width: 2 * r + 'px', height: 2 * r + 'px',
+             opacity: 1 - p, borderColor: '#f59e0b' });
+  } else rip.style.display = 'none';
+
+  // repaso del menú
+  const m = SC.menu;
+  const mOn = prog(t, m.start + 0.3, m.start + 0.6) * (1 - prog(t, m.end - 0.6, m.end - 0.2));
+  $('dim').style.opacity = mOn;
+  let active = null;
+  MENU.forEach(([tm, label], i) => {
+    const b = BOXES['nav:' + label];
+    const p = eo(prog(t, tm, tm + 0.3));
+    S($('call' + i), { left: (300 + (1 - p) * 30) + 'px', top: (b[1] + b[3] / 2 - 17) + 'px',
+                       opacity: p * mOn * (i < MENU.length - 1 && t >= (MENU[i + 1][0]) ? 0.55 : 1) });
+    if (t >= tm) active = b;
+  });
+  const hl = $('hl');
+  if (active && mOn > 0) {
+    S(hl, { display: 'block', left: (active[0] - 4) + 'px', top: (active[1] - 2) + 'px',
+            width: (active[2] + 8) + 'px', height: (active[3] + 4) + 'px', opacity: mOn });
+  } else hl.style.display = 'none';
+
+  // resguardo con el nombre de la sección
+  let tg = TAGS[0], idx = 0;
+  TAGS.forEach((x, i) => { if (t >= x[0]) { tg = x; idx = i; } });
+  const tp = eo(prog(t, tg[0] + (idx === 0 ? 0.6 : 0), tg[0] + (idx === 0 ? 1.0 : 0.3)));
+  $('tagNo').textContent = 'Nº ' + String(idx + 1).padStart(2, '0');
+  $('tagName').textContent = tg[1];
+  $('tagDesc').textContent = tg[2];
+  S($('tag'), { transform: `rotate(${1.5 + Math.sin(t * 1.3) * 0.5}deg) translateY(${-ext * 300}px)`,
+                clipPath: `inset(0 0 ${(1 - tp) * 100}% 0)`, opacity: 1 - prog(t, OUT, OUT + 0.4) });
+}
+
+// ------------------------------------------------------------ final
+const OUT_AT = OUT + 0.4, OUT_STEP = 0.42;
+const OUT_LINES = [
+  ['c', '<b>CAULKY</b>'],
+  ['c', '<span style="color:#9c958a">- - - - - - - - - - - - - - - - - -</span>'],
+  ['r', 'docker compose up -d', 'OK'],
+  ['r', 'Windows · Linux · macOS', 'OK'],
+  ['r', 'Tus datos', 'tu servidor'],
+  ['c', '<span style="color:#9c958a">- - - - - - - - - - - - - - - - - -</span>'],
+  ['r', 'Uso personal', 'gratis'],
+];
+const rec2 = $('receipt2');
+const bars = Array.from({ length: 64 }, (_, i) => `<i style="width:${1 + Math.floor(rnd(i + 200) * 4)}px;margin-right:${1 + Math.floor(rnd(i + 300) * 3)}px"></i>`).join('');
+rec2.innerHTML = OUT_LINES.map(([k, a, b]) => k === 'c'
+    ? `<div class="ln c">${a}</div>`
+    : `<div class="ln"><span>${a}</span><span class="dots">........................................</span><span style="font-weight:600">${b}</span></div>`).join('')
+  + `<div class="barcode" id="bc">${bars}</div><div class="ln c" style="font-size:19px;color:#6f6a60">CADA EURO, EN SU SITIO</div>`;
+const rec2Lines = [...rec2.querySelectorAll('.ln')];
+
+function renderOutro(t) {
+  const on = t >= OUT;
+  show($('outro'), on);
+  if (!on) return;
+  const n = OUT_LINES.length + 2;  // + código de barras + lema
+  let fed = 0;
+  const step = i => OUT_AT + i * OUT_STEP;
+  for (let i = 0; i < n; i++) fed += (i === OUT_LINES.length ? 80 : LINE_H) * eo(prog(t, step(i), step(i) + 0.3));
+  const tear = prog(t, END - 0.15, END + 0.4);
+  rec2.style.height = (34 + fed + 40 * prog(t, step(n - 1), step(n - 1) + 0.4)) + 'px';
+  S($('recWrap2'), { top: (ei(tear) * 40) + 'px', transform: `rotate(${-tear * 3}deg)` });
+  rec2Lines.forEach((ln, i) => { ln.style.opacity = t >= step(i >= OUT_LINES.length ? i + 1 : i) ? 1 : 0; });
+  $('bc').style.opacity = t >= step(OUT_LINES.length) ? 1 : 0;
+  const slotIn = eo(prog(t, OUT, OUT + 0.4));
+  S($('slot2'), { transform: `translateY(${(1 - slotIn) * -140 - eo(prog(t, END, END + 0.6)) * 260}px)` });
+
+  // logo final a la derecha
+  const e = prog(t, END, END + 0.6);
+  const x0 = 1120;
+  S($('endSq'), { left: x0 + 'px', top: '340px', transform: `scale(${back(e)}) rotate(${(1 - eo(e)) * -12}deg)`, opacity: clamp(e * 3) });
+  const nw = Math.round(prog(t, END + 0.15, END + 0.6) * 6);
+  $('endWord').textContent = 'Caulky'.slice(0, nw);
+  S($('endWord'), { left: (x0 + 185) + 'px', top: '332px' });
+  const e2 = eo(prog(t, END + 0.55, END + 1.0)), e3 = eo(prog(t, END + 0.85, END + 1.3));
+  S($('endTag'), { left: x0 + 'px', top: '540px', opacity: e2, transform: `translateY(${(1 - e2) * 20}px)` });
+  S($('endUrl'), { left: x0 + 'px', top: '610px', opacity: e3, transform: `translateY(${(1 - e3) * 20}px)` });
+}
+
+// ------------------------------------------------------------ fotograma
+function render(t) {
+  // el papel respira un poco y se desplaza al compás
+  const pulse = t >= LOGO && t < END && !(t >= SC.api.start && t < OUT) ? Math.exp(-((t - LOGO) % 0.625) / 0.09) : 0;
+  S($('world'), { transform: `translateY(${-(t * 6) % 48}px)` });
+  S($('grain'), { transform: `translate(${-rnd(Math.floor(t * 12)) * 160}px, ${-rnd(Math.floor(t * 12) + 7) * 160}px)` });
+  renderIntro(t);
+  renderApp(t);
+  renderOutro(t);
+  renderSub(t);
+  // destellos en los golpes
+  const fl = Math.max(
+    0.85 * Math.exp(-Math.max(0, t - LOGO) / 0.09) * (t >= LOGO ? 1 : 0),
+    0.5 * Math.exp(-Math.max(0, t - END) / 0.12) * (t >= END ? 1 : 0));
+  $('flash').style.opacity = fl;
+  $('vignette').style.opacity = 0.8 + pulse * 0.2;
+  // fundido final
+  $('root').style.opacity = 1 - prog(t, DURATION - 0.7, DURATION);
+}
+
+window.DURATION = DURATION;
+window.SUBS = SUBS;
+if (!window.__RENDERING__) {
+  // vista previa en el navegador: reproduce en tiempo real (?t=segundo para empezar)
+  const start = parseFloat(new URLSearchParams(location.search).get('t') || '0');
+  const t0 = performance.now();
+  READY.then(() => {
+    const loop = () => { render(start + (performance.now() - t0) / 1000); requestAnimationFrame(loop); };
+    loop();
+  });
+}
+</script>
+</body>
+</html>
