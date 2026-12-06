@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Informe de análisis — Caulky</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #273449;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --orange: #fb923c;
+    --red: #f87171;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.6;
+    padding: 2rem 1rem 4rem;
+  }
+  .container { max-width: 960px; margin: 0 auto; }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--muted); margin-top: 0.3rem; font-size: 0.95rem; }
+  h2 {
+    font-size: 1.3rem;
+    margin: 2.5rem 0 1rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--accent);
+  }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.5rem; }
+  p { margin-bottom: 0.8rem; }
+  .muted { color: var(--muted); }
+  code {
+    background: var(--surface2);
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    font-family: 'Cascadia Code', Consolas, monospace;
+    font-size: 0.85em;
+    color: #7dd3fc;
+  }
+  /* Cards de resumen */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.8rem;
+    margin: 1.2rem 0;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.2rem;
+  }
+  .card .num { font-size: 1.7rem; font-weight: 700; }
+  .card .lbl { color: var(--muted); font-size: 0.82rem; margin-top: 0.15rem; }
+  .num.green { color: var(--green); }
+  .num.amber { color: var(--amber); }
+  .num.red { color: var(--red); }
+  .num.blue { color: var(--accent); }
+  /* Badges */
+  .badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .b-critico { background: #7f1d1d; color: #fecaca; }
+  .b-alto    { background: #7c2d12; color: #fed7aa; }
+  .b-medio   { background: #713f12; color: #fde68a; }
+  .b-bajo    { background: #14532d; color: #bbf7d0; }
+  .b-hecho   { background: #1e3a5f; color: #93c5fd; }
+  /* Tablas */
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  tr:hover td { background: rgba(56, 189, 248, 0.04); }
+  /* Findings */
+  .finding {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 0.9rem;
+  }
+  .finding.critico { border-left-color: var(--red); }
+  .finding.alto    { border-left-color: var(--orange); }
+  .finding.medio   { border-left-color: var(--amber); }
+  .finding.bajo    { border-left-color: var(--green); }
+  .finding.hecho   { border-left-color: var(--accent); opacity: 0.85; }
+  .finding .head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; flex-wrap: wrap; }
+  .finding .title { font-weight: 700; }
+  .finding p { margin-bottom: 0.4rem; font-size: 0.92rem; }
+  .finding .fix { color: var(--green); font-size: 0.88rem; }
+  .finding .fix::before { content: "→ "; font-weight: 700; }
+  /* Barras de tamaño de fichero */
+  .bar-row { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.45rem; font-size: 0.85rem; }
+  .bar-label { width: 190px; text-align: right; color: var(--muted); font-family: Consolas, monospace; flex-shrink: 0; font-size: 0.78rem; }
+  .bar-track { flex: 1; background: var(--surface2); border-radius: 4px; height: 20px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 0.72rem; font-weight: 600; color: #0f172a; min-width: fit-content; padding-right: 8px; }
+  /* Roadmap */
+  .phase {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.1rem 1.3rem;
+    margin-bottom: 1rem;
+  }
+  .phase h3 { margin-top: 0; display: flex; align-items: center; gap: 0.6rem; }
+  .phase-num {
+    background: var(--accent);
+    color: #0f172a;
+    font-weight: 800;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+  .phase ul { margin: 0.5rem 0 0 1.2rem; font-size: 0.92rem; }
+  .phase li { margin-bottom: 0.45rem; }
+  .effort { font-size: 0.75rem; color: var(--muted); font-weight: 400; margin-left: auto; }
+  ul.plain { margin: 0.5rem 0 1rem 1.3rem; }
+  ul.plain li { margin-bottom: 0.4rem; }
+  footer {
+    margin-top: 3rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  @media print {
+    body { background: white; color: #1e293b; }
+    :root { --surface: #f8fafc; --surface2: #e2e8f0; --border: #cbd5e1; --text: #1e293b; --muted: #64748b; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1>Informe de análisis — <span>Caulky</span></h1>
+  <p class="subtitle">App de finanzas personales · FastAPI + React 19 + PostgreSQL · Autohospedada en homelab<br>
+  Fecha: 2 de julio de 2026 · Rama analizada: <code>dev</code> (commit <code>1c0a5fe</code>)</p>
+</header>
+
+<!-- ═══════════════ RESUMEN ═══════════════ -->
+<h2>1 · Resumen ejecutivo</h2>
+<p>Caulky es un proyecto <strong>sano y bien cuidado</strong> para ser una app personal: tiene tests reales en ambos lados que pasan en segundos, migraciones ordenadas, un stack moderno sin dependencias abandonadas, y funcionalidades avanzadas (OCR de tickets con IA, consultor IA integrado, sistema de plugins, skins, multi-idioma). El diseño visual es consistente y pulido.</p>
+<p>Los puntos débiles se concentran en tres áreas: <strong>seguridad del terminal de IA</strong> (ejecución de código en el contenedor con credenciales completas al alcance), <strong>configuración de despliegue</strong> (secreto JWT que puede quedar vacío, CORS abierto), y <strong>rendimiento del frontend</strong> (un único bundle de 2,3&nbsp;MB sin code-splitting y carga de todos los movimientos en cada página). Como eres el único usuario y todo vive detrás de tu VPN, ninguno es urgente-urgente, pero los dos primeros son baratos de arreglar y eliminan riesgo real.</p>
+
+<div class="grid">
+  <div class="card"><div class="num green">129</div><div class="lbl">Tests en verde (77 backend + 52 frontend)</div></div>
+  <div class="card"><div class="num blue">~40.000</div><div class="lbl">Líneas de código propias (app)</div></div>
+  <div class="card"><div class="num amber">2,3 MB</div><div class="lbl">Bundle JS único (594 kB gzip)</div></div>
+  <div class="card"><div class="num red">3</div><div class="lbl">Hallazgos de seguridad relevantes</div></div>
+</div>
+
+<!-- ═══════════════ ARQUITECTURA ═══════════════ -->
+<h2>2 · Arquitectura actual</h2>
+<table>
+  <tr><th>Capa</th><th>Tecnología</th><th>Valoración</th></tr>
+  <tr><td>Frontend</td><td>React 19 · Vite 8 · Tailwind 4 · TanStack Query · Recharts</td><td>Moderno y coherente. Sin code-splitting.</td></tr>
+  <tr><td>Backend</td><td>FastAPI · SQLAlchemy 2 async · fastapi-users 12 · Alembic</td><td>Bien estructurado (routers/models/schemas/services).</td></tr>
+  <tr><td>Base de datos</td><td>PostgreSQL 16 (prod) · SQLite (tests/standalone)</td><td>Doble dialecto bien resuelto.</td></tr>
+  <tr><td>Despliegue</td><td>Docker Compose en vm-services · release standalone con PyInstaller</td><td>Funcional; secretos mejorables.</td></tr>
+  <tr><td>IA</td><td>Gemini/Mistral para OCR de tickets · Claude Code CLI como consultor</td><td>Potente pero con superficie de ataque amplia.</td></tr>
+</table>
+
+<h3>Ficheros más grandes (mantenibilidad)</h3>
+<div class="bar-row"><div class="bar-label">i18n.ts</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--red)">6.353 líneas</div></div></div>
+<div class="bar-row"><div class="bar-label">Dashboard.tsx</div><div class="bar-track"><div class="bar-fill" style="width:31%;background:var(--orange)">1.952</div></div></div>
+<div class="bar-row"><div class="bar-label">Movements.tsx</div><div class="bar-track"><div class="bar-fill" style="width:30%;background:var(--orange)">1.901</div></div></div>
+<div class="bar-row"><div class="bar-label">Charts.tsx</div><div class="bar-track"><div class="bar-fill" style="width:27%;background:var(--amber)">1.740</div></div></div>
+<div class="bar-row"><div class="bar-label">Tickets.tsx</div><div class="bar-track"><div class="bar-fill" style="width:25%;background:var(--amber)">1.617</div></div></div>
+<div class="bar-row"><div class="bar-label">tickets.py (backend)</div><div class="bar-track"><div class="bar-fill" style="width:22%;background:var(--amber)">1.426</div></div></div>
+<div class="bar-row"><div class="bar-label">Settings.tsx</div><div class="bar-track"><div class="bar-fill" style="width:2%;background:var(--green)">75 ✓ (antes 2.886)</div></div></div>
+<p class="muted" style="font-size:0.82rem;margin-top:0.5rem">Settings.tsx ya fue dividido en esta sesión en 10 ficheros por pestaña. El mismo patrón es aplicable a Dashboard, Movements y Charts.</p>
+
+<!-- ═══════════════ LO QUE ESTÁ BIEN ═══════════════ -->
+<h2>3 · Fortalezas</h2>
+<ul class="plain">
+  <li><strong>Cobertura de tests real</strong> — 77 tests de backend (cálculos, balances, backup, importación Excel) y 52 de frontend, todo en &lt;2s. Más de lo habitual en un proyecto personal.</li>
+  <li><strong>Migraciones automáticas</strong> — Alembic al día y aplicado en el arranque del contenedor.</li>
+  <li><strong>Auth bien planteada en lo básico</strong> — cookie <code>httponly</code> + <code>samesite=lax</code>; tickets de un solo uso con TTL de 30s para el WebSocket del terminal.</li>
+  <li><strong>Audit log</strong> — registra operaciones, incluidas las escrituras del consultor IA.</li>
+  <li><strong>Sincronización de preferencias</strong> — patrón <code>prefSync</code> (servidor gana al arrancar, escritura con debounce) aplicado de forma consistente… ahora también en Deudas y Huchas.</li>
+  <li><strong>Extensibilidad</strong> — plugins JS con escaneo de seguridad, skins, idiomas personalizados instalables. Poco común y bien ejecutado.</li>
+  <li><strong>Releases multiplataforma</strong> — workflow que compila ejecutables standalone para Windows/Linux/macOS al taggear.</li>
+</ul>
+
+<!-- ═══════════════ HALLAZGOS ═══════════════ -->
+<h2>4 · Hallazgos pendientes</h2>
+
+<div class="finding critico">
+  <div class="head"><span class="badge b-critico">Crítico</span><span class="title">El terminal IA expone credenciales completas del sistema</span></div>
+  <p><code>terminal.py</code> lanza el CLI de Claude con <code>env = os.environ.copy()</code>: el proceso hereda <code>DATABASE_URL</code> y <code>SECRET_KEY</code>. Cualquier sesión del terminal (o el modo bash <code>!</code>) puede leer el entorno, acceder a la BD de todos los usuarios y forjar tokens de sesión. Además <code>spendly-query</code> no restringe por usuario (<code>SELECT * FROM users</code> devuelve los hashes) y el check de <code>spendly-write</code> (buscar el UUID en el texto de la query) se elude con un comentario SQL.</p>
+  <p class="fix">Pasar al proceso un entorno limpio con credenciales de un rol PostgreSQL restringido con Row-Level Security por <code>user_id</code>. Nunca heredar el entorno del backend.</p>
+</div>
+
+<div class="finding critico">
+  <div class="head"><span class="badge b-critico">Crítico</span><span class="title">SECRET_KEY puede quedar vacío en producción</span></div>
+  <p>En <code>docker-compose.yml</code>, <code>SECRET_KEY: ${SECRET_KEY}</code> se sustituye por cadena vacía si la variable no existe en el host — y el env-var vacío anula el fallback de <code>.secret_key</code>. Resultado: JWTs firmados con <code>""</code>, forjables por cualquiera que alcance el puerto.</p>
+  <p class="fix">Cambiar a <code>${SECRET_KEY:?SECRET_KEY debe definirse}</code> para que Compose falle en el arranque si falta. Un solo carácter de diferencia, riesgo eliminado.</p>
+</div>
+
+<div class="finding alto">
+  <div class="head"><span class="badge b-alto">Alto</span><span class="title">CORS abierto con credenciales + cookie sin flag Secure</span></div>
+  <p><code>CORS_ORIGINS: "*"</code> junto con <code>allow_credentials=True</code> hace que Starlette refleje cualquier origen. <code>COOKIE_SECURE: false</code> permite enviar la cookie por HTTP plano. <code>samesite=lax</code> mitiga parte del riesgo, pero la configuración es incorrecta de base.</p>
+  <p class="fix">Fijar el origen real del frontend en CORS y activar <code>COOKIE_SECURE=true</code> si sirves por HTTPS (nginx + certbot ya existen en el homelab).</p>
+</div>
+
+<div class="finding medio">
+  <div class="head"><span class="badge b-medio">Medio</span><span class="title">Suscripciones siguen solo en localStorage</span></div>
+  <p><code>suscripciones-config</code> se guarda con <code>localStorage.setItem</code> directo y no está en <code>PREF_KEYS</code> — el mismo problema que tenían Deudas y Huchas (ya corregido). Si limpias caché o cambias de dispositivo, pierdes qué subtipos marcaste como suscripción.</p>
+  <p class="fix">Cambiar <code>saveSubsConfig</code> a <code>syncPref</code> y añadir la clave a <code>PREF_KEYS</code>. Son 3 líneas, idéntico al fix de Deudas.</p>
+</div>
+
+<div class="finding medio">
+  <div class="head"><span class="badge b-medio">Medio</span><span class="title">Bundle único de 2,3 MB sin code-splitting</span></div>
+  <p>No hay ningún <code>React.lazy</code>: las 20 páginas, Recharts, xterm y react-grid-layout se descargan y parsean juntos en la primera visita. En el móvil por VPN se nota.</p>
+  <p class="fix">Lazy-load por ruta con <code>React.lazy</code> + <code>Suspense</code>. Las páginas pesadas (Charts, Tickets, Consultor IA con xterm) son las primeras candidatas. Esfuerzo bajo, mejora inmediata del arranque.</p>
+</div>
+
+<div class="finding medio">
+  <div class="head"><span class="badge b-medio">Medio</span><span class="title">Todas las páginas cargan todos los movimientos</span></div>
+  <p><code>getMovements()</code> sin parámetros trae el histórico completo en Dashboard, Análisis, Deudas, Huchas, Presupuestos… A 3-4 años de datos ya son miles de filas por petición; crecerá cada mes.</p>
+  <p class="fix">Añadir parámetros <code>from/to</code> al endpoint y que cada página pida solo su rango. TanStack Query ya cachea por queryKey, así que el cambio es incremental.</p>
+</div>
+
+<div class="finding bajo">
+  <div class="head"><span class="badge b-bajo">Bajo</span><span class="title">Sin CI de tests</span></div>
+  <p>El único workflow (<code>build-standalone.yml</code>) compila releases al taggear. Los 129 tests solo se ejecutan cuando te acuerdas de lanzarlos.</p>
+  <p class="fix">Workflow de GitHub Actions que ejecute <code>pytest</code> + <code>vitest</code> + <code>tsc</code> en cada push a <code>dev</code>. ~20 líneas de YAML.</p>
+</div>
+
+<div class="finding bajo">
+  <div class="head"><span class="badge b-bajo">Bajo</span><span class="title">i18n.ts de 6.353 líneas en el bundle</span></div>
+  <p>Los 5 idiomas viajan siempre, aunque solo uses español. Además editar traducciones en un fichero de ese tamaño es incómodo.</p>
+  <p class="fix">Un JSON por idioma con carga dinámica (<code>import()</code>). Reduce bundle y facilita el mantenimiento.</p>
+</div>
+
+<div class="finding bajo">
+  <div class="head"><span class="badge b-bajo">Bajo</span><span class="title">Endpoint demo público y contraseña de BD por defecto</span></div>
+  <p><code>POST /api/demo/setup</code> no requiere auth (cualquiera que alcance el puerto puede resetear el usuario demo), y PostgreSQL usa <code>spendly/spendly</code>. La BD no expone puerto fuera de la red Docker, así que el riesgo es bajo, pero conviene endurecerlo si algún día abres la app fuera de la VPN.</p>
+  <p class="fix">Variable de entorno para desactivar el endpoint demo en prod; contraseña de BD desde <code>.env</code>.</p>
+</div>
+
+<!-- ═══════════════ RESUELTO ═══════════════ -->
+<h2>5 · Resuelto recientemente</h2>
+<div class="finding hecho">
+  <div class="head"><span class="badge b-hecho">Hecho</span><span class="title">Correcciones aplicadas en las últimas sesiones (rama dev)</span></div>
+  <p>· Deudas y Huchas sincronizan con el servidor vía <code>prefSync</code> (antes: solo localStorage, pérdida de datos al limpiar caché).<br>
+  · <code>Settings.tsx</code> dividido de 2.886 a 75 líneas (10 componentes por pestaña).<br>
+  · Añadidos <code>.dockerignore</code> (el build de Docker ya no arrastra <code>venv/</code> con 2.400 ficheros) y limpieza de <code>.gitignore</code>.<br>
+  · Escáner de tickets: los productos volvieron a extraerse (el parser leía un campo que la IA ya no envía).<br>
+  · Presupuestos del Dashboard alineados con la página de Presupuestos (cálculo canónico compartido).<br>
+  · Prompt IA de Análisis: gastos por categoría muestra el tipo de movimiento, no el grupo "Gasto".<br>
+  · Datos demo con signos correctos y reseed fiable; fix de <code>MissingGreenlet</code> al guardar cuentas reales.</p>
+</div>
+
+<!-- ═══════════════ ROADMAP ═══════════════ -->
+<h2>6 · Roadmap propuesto</h2>
+
+<div class="phase">
+  <h3><span class="phase-num">1</span> Blindaje de seguridad <span class="effort">esfuerzo: 1 tarde</span></h3>
+  <ul>
+    <li><code>${SECRET_KEY:?}</code> obligatorio en Compose y CORS con origen fijo — 10 minutos, elimina los dos riesgos más baratos de explotar.</li>
+    <li>Rol PostgreSQL <code>ai_readonly</code> con RLS por <code>user_id</code> para <code>spendly-query</code>/<code>spendly-write</code>, y entorno limpio para el proceso del terminal (sin <code>SECRET_KEY</code> ni <code>DATABASE_URL</code> de admin).</li>
+    <li><code>COOKIE_SECURE=true</code> detrás de nginx con TLS.</li>
+  </ul>
+</div>
+
+<div class="phase">
+  <h3><span class="phase-num">2</span> Integridad de datos <span class="effort">esfuerzo: 1 hora</span></h3>
+  <ul>
+    <li>Sincronizar <code>suscripciones-config</code> con el servidor (mismo patrón que Deudas/Huchas).</li>
+    <li>Revisar que el backup exportado incluya todas las preferencias de servidor, para que un restore recupere también presupuestos, deudas y huchas.</li>
+  </ul>
+</div>
+
+<div class="phase">
+  <h3><span class="phase-num">3</span> Rendimiento <span class="effort">esfuerzo: 1-2 tardes</span></h3>
+  <ul>
+    <li>Code-splitting por ruta con <code>React.lazy</code> — objetivo: chunk inicial &lt; 500 kB.</li>
+    <li>Idiomas como JSON de carga dinámica.</li>
+    <li>Endpoint de movimientos con rango de fechas y adopción progresiva en Dashboard/Análisis.</li>
+  </ul>
+</div>
+
+<div class="phase">
+  <h3><span class="phase-num">4</span> Calidad continua <span class="effort">esfuerzo: 1 hora + hábito</span></h3>
+  <ul>
+    <li>CI en GitHub Actions: <code>pytest</code> + <code>vitest</code> + <code>tsc -b</code> en cada push a <code>dev</code> y PR a <code>main</code>.</li>
+    <li>Dividir <code>Dashboard.tsx</code>, <code>Movements.tsx</code> y <code>Charts.tsx</code> con el mismo patrón que Settings, a medida que los toques.</li>
+    <li>Trocear <code>tickets.py</code> (1.426 líneas) en servicio de OCR + servicio de categorización + router.</li>
+  </ul>
+</div>
+
+<div class="phase">
+  <h3><span class="phase-num">5</span> Ideas de producto <span class="effort">cuando apetezca</span></h3>
+  <ul>
+    <li><strong>Avisos por Telegram</strong> — ya tienes bot en Hermes: notificar presupuesto superado, cuota de deuda próxima, o resumen mensual automático.</li>
+    <li><strong>PWA</strong> — manifest + service worker para instalar Caulky en el móvil con icono propio y algo de caché offline.</li>
+    <li><strong>Import bancario automático</strong> — GoCardless/Nordigen tiene API gratuita para bancos españoles; eliminaría el paso manual de importar Excel.</li>
+    <li><strong>Generación automática de movimientos recurrentes en servidor</strong> — hoy las plantillas dependen de abrir la app; un job en el backend las crearía puntualmente.</li>
+    <li><strong>Conciliación de cuentas reales</strong> — ya guardas cuentas reales por entidad: añadir "saldo real a fecha X" manual y mostrar la desviación contra el saldo calculado.</li>
+  </ul>
+</div>
+
+<!-- ═══════════════ QUICK WINS ═══════════════ -->
+<h2>7 · Quick wins (menos de 30 min cada uno)</h2>
+<table>
+  <tr><th>Cambio</th><th>Fichero</th><th>Impacto</th></tr>
+  <tr><td><code>${SECRET_KEY:?}</code> obligatorio</td><td><code>docker-compose.yml</code></td><td>Evita JWTs forjables</td></tr>
+  <tr><td>CORS con origen explícito</td><td><code>docker-compose.yml</code></td><td>Cierra reflejo de origen</td></tr>
+  <tr><td><code>syncPref</code> en suscripciones</td><td><code>SuscripcionesTab.tsx</code> + <code>prefSync.ts</code></td><td>No perder config al limpiar caché</td></tr>
+  <tr><td>CI de tests</td><td><code>.github/workflows/ci.yml</code> (nuevo)</td><td>Regresiones detectadas en cada push</td></tr>
+  <tr><td>Lazy-load de Consultor IA y Charts</td><td><code>App.tsx</code></td><td>~600 kB menos en el arranque</td></tr>
+</table>
+
+<footer>
+  Informe generado por Claude Code · 2 de julio de 2026 · Basado en revisión de código, ejecución de la suite de tests (129 en verde) y verificación funcional en navegador con datos demo.<br>
+  Fichero sin dependencias externas — se puede abrir offline o imprimir a PDF.
+</footer>
+
+</div>
+</body>
+</html>

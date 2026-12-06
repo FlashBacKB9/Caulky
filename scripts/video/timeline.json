@@ -1,0 +1,427 @@
+{
+ "total": 144.25,
+ "sort": 9.294,
+ "logo": 12.5,
+ "print_step": 0.62,
+ "app": 18.75,
+ "outro": 131.25,
+ "end": 141.25,
+ "scenes": [
+  {
+   "id": "inicio",
+   "start": 18.75,
+   "end": 28.75,
+   "lines": [
+    0.45,
+    5.531
+   ]
+  },
+  {
+   "id": "movimientos",
+   "start": 28.75,
+   "end": 37.5,
+   "lines": [
+    0.45,
+    4.716
+   ]
+  },
+  {
+   "id": "cuentas",
+   "start": 37.5,
+   "end": 42.5,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "annual",
+   "start": 42.5,
+   "end": 47.5,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "charts",
+   "start": 47.5,
+   "end": 52.5,
+   "lines": [
+    0.45,
+    1.988
+   ]
+  },
+  {
+   "id": "gastos",
+   "start": 52.5,
+   "end": 62.5,
+   "lines": [
+    0.45,
+    3.467
+   ]
+  },
+  {
+   "id": "budgets",
+   "start": 62.5,
+   "end": 67.5,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "huchas",
+   "start": 67.5,
+   "end": 73.75,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "deudas",
+   "start": 73.75,
+   "end": 80.0,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "inversiones",
+   "start": 80.0,
+   "end": 86.25,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "analisis",
+   "start": 86.25,
+   "end": 93.75,
+   "lines": [
+    0.45,
+    5.33
+   ]
+  },
+  {
+   "id": "proyeccion",
+   "start": 93.75,
+   "end": 100.0,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "tickets",
+   "start": 100.0,
+   "end": 106.25,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "import",
+   "start": 106.25,
+   "end": 112.5,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "menu",
+   "start": 112.5,
+   "end": 120.0,
+   "lines": [
+    0.45
+   ]
+  },
+  {
+   "id": "apariencia",
+   "start": 120.0,
+   "end": 126.25,
+   "lines": [
+    0.45,
+    3.16
+   ]
+  },
+  {
+   "id": "api",
+   "start": 126.25,
+   "end": 131.25,
+   "lines": [
+    0.45
+   ]
+  }
+ ],
+ "subs": [
+  [
+   0.45,
+   5.668,
+   "Mercadona, la luz, la nómina, Netflix, el alquiler…"
+  ],
+  [
+   5.738,
+   9.324,
+   "Cada mes pasan decenas de movimientos por tu cuenta."
+  ],
+  [
+   9.394,
+   12.041,
+   "¿Y si cada euro supiera a dónde va?"
+  ],
+  [
+   12.85,
+   17.853,
+   "Esto es Caulky. Tus finanzas personales, en tu propio servidor."
+  ],
+  [
+   19.15,
+   24.161,
+   "Al entrar, lo que importa: lo que tienes, lo que entra y lo que sale."
+  ],
+  [
+   24.231,
+   27.807,
+   "Con tus presupuestos y tus gráficos, colocados a tu gusto."
+  ],
+  [
+   29.15,
+   33.346,
+   "Tus movimientos, en calendario, en tabla o en kanban."
+  ],
+  [
+   33.416,
+   36.371,
+   "Y apuntar uno nuevo es cuestión de segundos."
+  ],
+  [
+   37.9,
+   42.327,
+   "Todas tus cuentas, tu patrimonio, y lo que vale hoy el coche."
+  ],
+  [
+   42.9,
+   46.887,
+   "El año entero, mes a mes y categoría a categoría."
+  ],
+  [
+   47.9,
+   49.368,
+   "Gráficos a tu medida…"
+  ],
+  [
+   49.438,
+   52.236,
+   "…y comparaciones entre un año y otro."
+  ],
+  [
+   52.9,
+   55.847,
+   "Cómo evoluciona cada gasto, mes a mes."
+  ],
+  [
+   55.917,
+   62.177,
+   "Y todas tus suscripciones: lo que pagas al mes, al año, y cuándo llega el próximo cobro."
+  ],
+  [
+   62.9,
+   66.963,
+   "Presupuestos con su barra de progreso, y aviso si te pasas."
+  ],
+  [
+   67.9,
+   72.539,
+   "Huchas con objetivo: cuánto apartar cada mes, y cuándo llegarás."
+  ],
+  [
+   74.15,
+   79.401,
+   "Préstamos con su amortización: lo pagado, lo que queda y los intereses."
+  ],
+  [
+   80.4,
+   85.53,
+   "Tus fondos de inversión: lo aportado, lo que valen hoy y lo que ganas."
+  ],
+  [
+   86.65,
+   91.46,
+   "Un análisis de tu salud financiera: tasa de ahorro, fondo de emergencia…"
+  ],
+  [
+   91.53,
+   93.609,
+   "…y en qué se te va el dinero."
+  ],
+  [
+   94.15,
+   99.53,
+   "Y hacia dónde vas: tu dinero a diez años, calculado con tus propios datos."
+  ],
+  [
+   100.4,
+   104.991,
+   "Sube la foto del ticket de la compra, y Caulky lo desglosa por categorías."
+  ],
+  [
+   106.65,
+   111.666,
+   "¿Vienes de otra app? Importa el Excel de tu banco y revísalo antes de guardar."
+  ],
+  [
+   112.9,
+   119.083,
+   "Y además: documentación, un consultor con IA y una calculadora siempre a mano."
+  ],
+  [
+   120.4,
+   123.04,
+   "Modo oscuro o claro, con un clic."
+  ],
+  [
+   123.11,
+   126.131,
+   "En cinco idiomas, y con la moneda que uses."
+  ],
+  [
+   126.65,
+   130.737,
+   "Y claves API, para conectarlo con tus propios scripts."
+  ],
+  [
+   131.7,
+   136.111,
+   "Con Docker, o con un ejecutable para Windows, Linux y macOS."
+  ],
+  [
+   136.181,
+   138.772,
+   "Tus datos se quedan contigo."
+  ],
+  [
+   141.45,
+   144.13,
+   "Caulky. Cada euro, en su sitio."
+  ]
+ ],
+ "voice": [
+  [
+   0.5,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\00.wav"
+  ],
+  [
+   5.788,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\01.wav"
+  ],
+  [
+   9.444,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\02.wav"
+  ],
+  [
+   12.9,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\03.wav"
+  ],
+  [
+   19.2,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\04.wav"
+  ],
+  [
+   24.281,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\05.wav"
+  ],
+  [
+   29.2,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\06.wav"
+  ],
+  [
+   33.466,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\07.wav"
+  ],
+  [
+   37.95,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\08.wav"
+  ],
+  [
+   42.95,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\09.wav"
+  ],
+  [
+   47.95,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\10.wav"
+  ],
+  [
+   49.488,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\11.wav"
+  ],
+  [
+   52.95,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\12.wav"
+  ],
+  [
+   55.967,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\13.wav"
+  ],
+  [
+   62.95,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\14.wav"
+  ],
+  [
+   67.95,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\15.wav"
+  ],
+  [
+   74.2,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\16.wav"
+  ],
+  [
+   80.45,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\17.wav"
+  ],
+  [
+   86.7,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\18.wav"
+  ],
+  [
+   91.58,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\19.wav"
+  ],
+  [
+   94.2,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\20.wav"
+  ],
+  [
+   100.45,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\21.wav"
+  ],
+  [
+   106.7,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\22.wav"
+  ],
+  [
+   112.95,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\23.wav"
+  ],
+  [
+   120.45,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\24.wav"
+  ],
+  [
+   123.16,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\25.wav"
+  ],
+  [
+   126.7,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\26.wav"
+  ],
+  [
+   131.75,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\27.wav"
+  ],
+  [
+   136.231,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\28.wav"
+  ],
+  [
+   141.5,
+   "C:\\Users\\guill\\Spendly\\scripts\\video\\data\\eleven\\lineas\\29.wav"
+  ]
+ ]
+}

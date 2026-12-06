@@ -1,0 +1,120 @@
+1
+00:00:00,450 --> 00:00:05,668
+Mercadona, la luz, la nómina, Netflix, el alquiler…
+
+2
+00:00:05,738 --> 00:00:09,324
+Cada mes pasan decenas de movimientos por tu cuenta.
+
+3
+00:00:09,394 --> 00:00:12,041
+¿Y si cada euro supiera a dónde va?
+
+4
+00:00:12,850 --> 00:00:17,853
+Esto es Caulky. Tus finanzas personales, en tu propio servidor.
+
+5
+00:00:19,150 --> 00:00:24,161
+Al entrar, lo que importa: lo que tienes, lo que entra y lo que sale.
+
+6
+00:00:24,231 --> 00:00:27,807
+Con tus presupuestos y tus gráficos, colocados a tu gusto.
+
+7
+00:00:29,150 --> 00:00:33,346
+Tus movimientos, en calendario, en tabla o en kanban.
+
+8
+00:00:33,416 --> 00:00:36,371
+Y apuntar uno nuevo es cuestión de segundos.
+
+9
+00:00:37,900 --> 00:00:42,327
+Todas tus cuentas, tu patrimonio, y lo que vale hoy el coche.
+
+10
+00:00:42,900 --> 00:00:46,887
+El año entero, mes a mes y categoría a categoría.
+
+11
+00:00:47,900 --> 00:00:49,368
+Gráficos a tu medida…
+
+12
+00:00:49,438 --> 00:00:52,236
+…y comparaciones entre un año y otro.
+
+13
+00:00:52,900 --> 00:00:55,847
+Cómo evoluciona cada gasto, mes a mes.
+
+14
+00:00:55,917 --> 00:01:02,177
+Y todas tus suscripciones: lo que pagas al mes, al año, y cuándo llega el próximo cobro.
+
+15
+00:01:02,900 --> 00:01:06,963
+Presupuestos con su barra de progreso, y aviso si te pasas.
+
+16
+00:01:07,900 --> 00:01:12,539
+Huchas con objetivo: cuánto apartar cada mes, y cuándo llegarás.
+
+17
+00:01:14,150 --> 00:01:19,401
+Préstamos con su amortización: lo pagado, lo que queda y los intereses.
+
+18
+00:01:20,400 --> 00:01:25,530
+Tus fondos de inversión: lo aportado, lo que valen hoy y lo que ganas.
+
+19
+00:01:26,650 --> 00:01:31,460
+Un análisis de tu salud financiera: tasa de ahorro, fondo de emergencia…
+
+20
+00:01:31,530 --> 00:01:33,609
+…y en qué se te va el dinero.
+
+21
+00:01:34,150 --> 00:01:39,530
+Y hacia dónde vas: tu dinero a diez años, calculado con tus propios datos.
+
+22
+00:01:40,400 --> 00:01:44,991
+Sube la foto del ticket de la compra, y Caulky lo desglosa por categorías.
+
+23
+00:01:46,650 --> 00:01:51,666
+¿Vienes de otra app? Importa el Excel de tu banco y revísalo antes de guardar.
+
+24
+00:01:52,900 --> 00:01:59,083
+Y además: documentación, un consultor con IA y una calculadora siempre a mano.
+
+25
+00:02:00,400 --> 00:02:03,040
+Modo oscuro o claro, con un clic.
+
+26
+00:02:03,110 --> 00:02:06,131
+En cinco idiomas, y con la moneda que uses.
+
+27
+00:02:06,650 --> 00:02:10,737
+Y claves API, para conectarlo con tus propios scripts.
+
+28
+00:02:11,700 --> 00:02:16,111
+Con Docker, o con un ejecutable para Windows, Linux y macOS.
+
+29
+00:02:16,181 --> 00:02:18,772
+Tus datos se quedan contigo.
+
+30
+00:02:21,450 --> 00:02:24,130
+Caulky. Cada euro, en su sitio.
+

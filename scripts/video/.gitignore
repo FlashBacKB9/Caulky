@@ -1,0 +1,10 @@
+# Base de datos de demo, capturas, voz y todo lo que se regenera
+data/
+stills/
+_build.html
+music.wav
+voz.wav
+mezcla.wav
+*.mp4
+.elevenlabs_key
+muestras-voz/
