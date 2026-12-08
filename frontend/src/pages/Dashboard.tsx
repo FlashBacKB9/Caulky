@@ -217,7 +217,8 @@ function ExpensesLineChart({ groups, year, height = 300 }: { groups: Group[]; ye
   const expGroups   = groups.filter(g => !EXCLUDE_GROUPS.has(g.name)).filter(g => Object.values(g.monthly).some(v => v !== 0))
   const allData     = MONTHS_FULL.slice(0, curMonth + 1).map((month, i) => {
     const e: Record<string, number | string> = { month: MONTHS_SHORT[i] }
-    for (const g of expGroups) e[g.name] = Math.abs(g.monthly[month] ?? 0)
+    // El gasto llega en negativo: se gira el signo para que una devolución reste en vez de sumar
+    for (const g of expGroups) e[g.name] = 0 - (g.monthly[month] ?? 0)
     return e
   })
   const chartData   = zoomRange ? allData.slice(zoomRange[0], zoomRange[1] + 1) : allData
@@ -279,7 +280,7 @@ function ExpensesPieChart({ groups, height = 200 }: { groups: Group[]; height?: 
 
   const slices = groups
     .filter(g => !EXCLUDE_GROUPS.has(g.name) && !BALANCE_EXCLUDE.has(g.name))
-    .map(g => ({ name: g.name, value: Math.abs(g.total), color: g.color }))
+    .map(g => ({ name: g.name, value: 0 - g.total, color: g.color }))
     .filter(s => s.value > 0).sort((a, b) => b.value - a.value)
 
   if (!slices.length) return <div className="flex items-center justify-center h-full text-gray-300 dark:text-gray-600 text-sm">{t('dashboard.noData')}</div>
