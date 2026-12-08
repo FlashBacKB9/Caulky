@@ -13,6 +13,7 @@ from app.services.calculations import compute_dinero, compute_label
 from app.services.audit import write_log
 from app.services.splits import apply_splits, rescale_splits
 from app.services.huchas import apply_huchas, keep_huchas_consistent
+from app.services.tags import apply_tags, current_tag_ids
 from app.services.credit import apply_card_bank_date, settlement_for, settlement_items, sync_credit_charges
 from app.auth.setup import current_active_user
 from app.models.user import User
@@ -86,6 +87,7 @@ def _enrich(mv: Movement) -> MovementRead:
     data.dinero = dinero
     data.label = label
     data.color = color
+    data.tag_ids = current_tag_ids(mv)
     return data
 
 
@@ -108,6 +110,7 @@ def _mv_snap(mv: Movement) -> dict:
         "my_share": float(mv.my_share) if mv.my_share is not None else None,
         "splits": [{"movement_type_id": sp.movement_type_id, "money": float(sp.money)} for sp in mv.splits],
         "huchas": [{"account_id": h.account_id, "money": float(h.money)} for h in mv.huchas],
+        "tags": current_tag_ids(mv),
     }
 
 
@@ -136,9 +139,12 @@ async def list_movements(
 
 @router.post("", response_model=MovementRead, status_code=201)
 async def create_movement(body: MovementCreate, db: AsyncSession = Depends(get_db), user: User = Depends(current_active_user)):
-    await ensure_owned(db, user.id, body.model_dump(exclude={"splits", "huchas"}))
+    await ensure_owned(db, user.id, body.model_dump(exclude={"splits", "huchas", "tag_ids"}))
     acc_name, bal_before = await _balance_for(db, user.id, body.account_id)
-    mv = Movement(**body.model_dump(exclude={"splits", "huchas"}), user_id=user.id, splits=[], huchas=[])
+    mv = Movement(**body.model_dump(exclude={"splits", "huchas", "tag_ids"}), user_id=user.id,
+                  splits=[], huchas=[], tag_links=[])
+    if body.tag_ids:
+        await apply_tags(db, user.id, mv, body.tag_ids)
     if body.splits is not None:
         await apply_splits(db, user.id, mv, [sp.model_dump() for sp in body.splits])
     if body.huchas:
@@ -216,6 +222,7 @@ async def update_movement(movement_id: int, body: MovementUpdate, db: AsyncSessi
     changes = body.model_dump(exclude_unset=True)
     splits = changes.pop("splits", None)
     huchas = changes.pop("huchas", None)
+    tag_ids = changes.pop("tag_ids", None)
     await ensure_owned(db, user.id, changes)
     before = _mv_snap(mv)
     old_money, old_type = float(mv.money), mv.movement_type_id
@@ -237,6 +244,8 @@ async def update_movement(movement_id: int, body: MovementUpdate, db: AsyncSessi
         await apply_huchas(db, user.id, mv, huchas)
     else:
         await keep_huchas_consistent(db, mv, old_money, old_type)
+    if tag_ids is not None:
+        await apply_tags(db, user.id, mv, tag_ids)
     await apply_card_bank_date(db, mv)
     after = _mv_snap(mv)
     keys = [k for k in after if k in changes or before[k] != after[k]]

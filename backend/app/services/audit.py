@@ -70,6 +70,7 @@ TABLE_ES = {
     "investment_purchases": "Compra de fondo", "movement_templates": "Plantilla",
     "tickets": "Ticket", "real_accounts": "Cuenta real",
     "real_account_accounts": "Enlace de cuenta real", "item_category_rules": "Regla de ticket",
+    "tags": "Etiqueta", "movement_tags": "Etiqueta de movimiento",
 }
 
 

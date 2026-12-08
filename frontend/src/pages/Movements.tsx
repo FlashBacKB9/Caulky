@@ -11,8 +11,11 @@ import MovementDetailModal, { type DraftRow, toDraft, draftPayload, duplicatePay
 import { runAutoRecurring, computeDates, applyFormula, shiftWeekend, type MovementTemplate } from '../utils/recurringTemplates'
 import { getTemplates, updateTemplate } from '../api/templates'
 import FilterPanel, { applyAdvancedFilter, EMPTY_FILTER, type AdvancedFilter } from '../components/FilterPanel'
+import { TagChips } from '../components/TagPicker'
+import TagsView from '../components/TagsView'
+import { applyTags, createTag, getTags } from '../api/tags'
 import { buildPerspective, balanceDelta, amountForAccount, displayAmount, isNeutralSettlement } from '../utils/accountView'
-import { ArrowLeftRight, MessageSquare, Paperclip, Inbox, X, Check, Plus, SlidersHorizontal, ChevronUp, ChevronDown, Filter, Bookmark, Trash2, Table2, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Copy, GripVertical, Download, Users, Search, ArrowUpDown, Clock, EyeOff, Smartphone } from 'lucide-react'
+import { ArrowLeftRight, MessageSquare, Paperclip, Inbox, X, Check, Plus, SlidersHorizontal, ChevronUp, ChevronDown, Filter, Bookmark, Trash2, Table2, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Copy, GripVertical, Download, Users, Search, ArrowUpDown, Clock, EyeOff, Smartphone, Tag as TagIcon } from 'lucide-react'
 import { useCurrency } from '../hooks/useCurrency'
 import { ackDetected } from '../offline/detect'
 import { useDateFormat } from '../hooks/useDateFormat'
@@ -855,6 +858,7 @@ function KanbanView({ allTypes, quick = NO_QUICK }: { allTypes: MovementType[]; 
                                       className="flex items-center gap-3 pl-16 pr-4 py-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                                       <span className="text-xs text-gray-400 shrink-0 w-16">{fmtDate(mv.date)}</span>
                                       <span className="text-sm text-gray-700 dark:text-gray-300 flex-1 min-w-0 truncate">{mv.name}</span>
+                                      {!!mv.tag_ids?.length && <span className="max-w-[45%] min-w-0 flex overflow-hidden"><TagChips ids={mv.tag_ids} nowrap /></span>}
                                       {(mv.credit_cycle_end || (mv.is_transfer && mv.movement_type_id == null))
                                         ? <span className="text-sm font-mono shrink-0 text-gray-400 dark:text-gray-500 inline-flex items-center gap-1"><ArrowLeftRight className="w-3.5 h-3.5" />{fmt(Math.abs(mv.money))}</span>
                                         : <span className={`text-sm font-mono shrink-0 ${amtCls(displayAmount(mv))}`}><MarkedAmount mv={mv} text={fmtCal(displayAmount(mv))} /></span>}
@@ -898,6 +902,7 @@ function KanbanView({ allTypes, quick = NO_QUICK }: { allTypes: MovementType[]; 
                           className="flex items-center gap-3 px-4 py-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                           <span className="text-xs text-gray-400 shrink-0 w-12">{fmtDate(mv.date)}</span>
                           <span className="text-sm text-gray-700 dark:text-gray-300 flex-1 min-w-0 truncate">{mv.name}</span>
+                          {!!mv.tag_ids?.length && <span className="max-w-[45%] min-w-0 flex overflow-hidden"><TagChips ids={mv.tag_ids} nowrap /></span>}
                           {(mv.credit_cycle_end || (mv.is_transfer && mv.movement_type_id == null))
                                         ? <span className="text-sm font-mono shrink-0 text-gray-400 dark:text-gray-500 inline-flex items-center gap-1"><ArrowLeftRight className="w-3.5 h-3.5" />{fmt(Math.abs(mv.money))}</span>
                                         : <span className={`text-sm font-mono shrink-0 ${amtCls(displayAmount(mv))}`}><MarkedAmount mv={mv} text={fmtCal(displayAmount(mv))} /></span>}
@@ -915,6 +920,12 @@ function KanbanView({ allTypes, quick = NO_QUICK }: { allTypes: MovementType[]; 
 }
 
 // ── Main component ───────────────────────────────────────────────────────────
+
+/** Filtro avanzado «Etiqueta es una de: …» con una sola etiqueta. */
+const tagFilter = (id: string): AdvancedFilter => ({
+  combinator: 'and',
+  conditions: [{ id: 'tag-' + id, field: 'tag', op: 'in', value: '', values: [id] }],
+})
 
 export default function Movements() {
   const { fmt } = useCurrency()
@@ -956,7 +967,7 @@ export default function Movements() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [year, setYear] = useState<number | null>(() => {
-    const v = searchParams.get('account') || searchParams.get('accounts')
+    const v = searchParams.get('account') || searchParams.get('accounts') || searchParams.get('tag')
     return v ? null : currentYear
   })
   const [showForm, setShowForm] = useState(false)
@@ -972,8 +983,10 @@ export default function Movements() {
   const [dragOver, setDragOver] = useState<{ col: ColKey; side: 'left' | 'right' } | null>(null)
   const [sorts, setSorts] = useState<SortEntry[]>([])
   const [showSortPanel, setShowSortPanel] = useState(false)
-  const [showFilters, setShowFilters] = useState(false)
-  const [advFilter, setAdvFilter] = useState<AdvancedFilter>(EMPTY_FILTER)
+  // Desde Etiquetas (/movements?tag=ID): filtro por esa etiqueta, en todos los años
+  const tagParam = searchParams.get('tag')
+  const [showFilters, setShowFilters] = useState(() => !!tagParam)
+  const [advFilter, setAdvFilter] = useState<AdvancedFilter>(() => tagParam ? tagFilter(tagParam) : EMPTY_FILTER)
   const [favorites, setFavorites] = useState<FilterFavorite[]>(loadFavorites)
   const [activeFavId, setActiveFavId] = useState<string | null>(null)
   const [savingName, setSavingName] = useState('')
@@ -982,9 +995,17 @@ export default function Movements() {
   const [bulkField, setBulkField] = useState('')
   const [bulkValue, setBulkValue] = useState('')
   const [isBulkPending, setIsBulkPending] = useState(false)
-  const [viewMode, setViewMode] = useState<'table' | 'calendar' | 'kanban'>(
-    () => (searchParams.get('account') || searchParams.get('accounts')) ? 'table' : 'calendar'
+  const [viewMode, setViewMode] = useState<'table' | 'calendar' | 'kanban' | 'tags'>(
+    () => (searchParams.get('account') || searchParams.get('accounts') || searchParams.get('tag')) ? 'table' : 'calendar'
   )
+  const [lastTagParam, setLastTagParam] = useState(tagParam)
+  if (tagParam !== lastTagParam) {
+    setLastTagParam(tagParam)
+    if (tagParam) { setAdvFilter(tagFilter(tagParam)); setShowFilters(true); setYear(null); setViewMode('table') }
+  }
+  const filterByTag = (id: number) => {
+    setAdvFilter(tagFilter(String(id))); setActiveFavId(null); setShowFilters(true); setYear(null); setViewMode('table')
+  }
   const [showYearPicker, setShowYearPicker] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [quickSearch, setQuickSearch] = useState('')
@@ -1097,6 +1118,27 @@ export default function Movements() {
 
   const bulkApply = async () => {
     if (!bulkField) return
+    if (bulkField === 'tag_add' || bulkField === 'tag_remove') {
+      setIsBulkPending(true)
+      try {
+        let tagId = parseInt(bulkValue)
+        if (bulkValue === 'new') {
+          const name = window.prompt('Nombre de la etiqueta nueva (p. ej. «Seguro coche»)')?.trim()
+          if (!name) return
+          const existing = allTags.find(tg => tg.name.toLowerCase() === name.toLowerCase())
+          tagId = existing ? existing.id : (await createTag({ name })).id
+        }
+        if (!tagId) return
+        const ids = [...selected]
+        await (bulkField === 'tag_add' ? applyTags(ids, [tagId]) : applyTags(ids, [], [tagId]))
+        qc.invalidateQueries({ queryKey: ['movements'] })
+        qc.invalidateQueries({ queryKey: ['tags'] })
+        clearBulk()
+      } catch (e) {
+        alert((e as { response?: { data?: { detail?: string } } }).response?.data?.detail ?? 'No se pudieron cambiar las etiquetas')
+      } finally { setIsBulkPending(false) }
+      return
+    }
     let payload: Record<string, unknown> = {}
     switch (bulkField) {
       case 'account_id':
@@ -1128,6 +1170,18 @@ export default function Movements() {
 
   const bulkValueInput = () => {
     switch (bulkField) {
+      case 'tag_add': case 'tag_remove': {
+        // Para quitar, solo las que lleva alguno de los seleccionados
+        const inSel = new Set(filteredMovements.filter(mv => selected.has(mv.id)).flatMap(mv => mv.tag_ids ?? []))
+        const list = bulkField === 'tag_add' ? allTags : allTags.filter(tg => inSel.has(tg.id))
+        return (
+          <select value={bulkValue} onChange={e => setBulkValue(e.target.value)} className={BSEL}>
+            <option value="">{t('movements.choose')}</option>
+            {list.map(tg => <option key={tg.id} value={tg.id}>{tg.name}</option>)}
+            {bulkField === 'tag_add' && <option value="new">＋ Nueva etiqueta…</option>}
+          </select>
+        )
+      }
       case 'account_id':
         return (
           <select value={bulkValue} onChange={e => setBulkValue(e.target.value)} className={BSEL}>
@@ -1245,6 +1299,7 @@ export default function Movements() {
     queryFn: () => getMovements(year !== null ? { year } : undefined),
   })
   const { data: types = [] } = useQuery({ queryKey: ['movement-types'], queryFn: getMovementTypes })
+  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: getTags, staleTime: 60_000 })
   const { data: groups = [] } = useQuery({ queryKey: ['groups'], queryFn: getGroups })
   const typeMap = Object.fromEntries(types.map(t => [t.id, { name: t.name, color: t.color }]))
   const typeToGroupMap = useMemo(() => Object.fromEntries(types.map(t => [t.id, t.income_expense_group_id])), [types])
@@ -1542,6 +1597,16 @@ export default function Movements() {
             )}
           </button>
 
+          {/* Vista agrupada por etiquetas */}
+          <button onClick={() => setViewMode(v => v === 'tags' ? 'table' : 'tags')} title="Agrupar por etiquetas"
+            className={`p-1.5 border rounded-lg transition-colors ${
+              viewMode === 'tags'
+                ? 'bg-gray-800 dark:bg-gray-100 text-white dark:text-gray-900 border-transparent'
+                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
+            }`}>
+            <TagIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
+          </button>
+
           {/* Filtro rápido: sin pagar / no cuenta */}
           <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-hidden">
             <button onClick={() => setQuickStatus(q => ({ ...q, unpaid: !q.unpaid }))} title={t('movements.quickUnpaid')}
@@ -1770,6 +1835,8 @@ export default function Movements() {
             <option value="date">{t('movements.dateField')}</option>
             <option value="bank_date">{t('movements.bankDateField')}</option>
             <option value="notes">{t('movements.colNotes')}</option>
+            <option value="tag_add">Poner etiqueta</option>
+            <option value="tag_remove">Quitar etiqueta</option>
           </select>
 
           {bulkField && bulkValueInput()}
@@ -1795,6 +1862,10 @@ export default function Movements() {
 
       {viewMode === 'kanban' && (
         <KanbanView allTypes={types} quick={quickStatus} />
+      )}
+
+      {viewMode === 'tags' && (
+        <TagsView types={types} search={quickSearch} onShowInTable={filterByTag} />
       )}
 
       {viewMode === 'table' && (isLoading ? <p className="text-gray-400">{t('common.loading')}</p> : (
@@ -1977,7 +2048,12 @@ export default function Movements() {
                             <td key="name" className={cellCls + ' font-medium text-gray-800 dark:text-gray-100'} style={st}
                               onClick={e => { e.stopPropagation(); setSelectedMv(mv) }}>
                               <span className="flex items-center gap-1.5 min-w-0">
-                                <span className="truncate">{mv.name}</span>
+                                <span className="truncate shrink-0 max-w-full">{mv.name}</span>
+                                {!!mv.tag_ids?.length && (
+                                  <span className="min-w-0 flex overflow-hidden" onClick={e => e.stopPropagation()}>
+                                    <TagChips ids={mv.tag_ids} nowrap onTagClick={tg => filterByTag(tg.id)} />
+                                  </span>
+                                )}
                                 {mv.draft && (
                                   <span className="inline-flex items-center gap-0.5 shrink-0 px-1.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-300">
                                     <Smartphone className="w-3 h-3" /> Borrador

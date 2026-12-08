@@ -4,6 +4,7 @@ from app.models.income_expense_group import IncomeExpenseGroup
 from app.models.movement_file import MovementFile
 from app.models.movement_split import MovementSplit
 from app.models.movement_hucha import MovementHucha
+from app.models.tag import Tag, MovementTag
 from app.models.hucha_move import HuchaMove
 from app.models.account import Account
 from app.models.investment import InvestmentFund, InvestmentPurchase

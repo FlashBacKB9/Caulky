@@ -7,6 +7,7 @@ import { createMovement, type MovementHucha, type MovementSplit } from '../api/m
 import { HuchaSplitField } from './HuchaSplit'
 import { poolForType } from '../utils/huchas'
 import SplitCategoryModal, { SplitSummary } from './SplitCategoryModal'
+import TagPicker from './TagPicker'
 import { MULTI_TYPE, mainSplitType } from '../utils/splits'
 import { getAccountsSummary } from '../api/accounts'
 import api from '../api/client'
@@ -208,6 +209,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
     splits: (initialValues?.splits ?? []) as MovementSplit[],
     // Reparto entre huchas; mientras no se toque sigue al reparto por defecto
     huchas: [] as MovementHucha[], huchasManual: false,
+    tag_ids: [] as number[],
   })
   const [huchasOk, setHuchasOk] = useState(true)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
@@ -294,6 +296,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
         from_account_id: form.is_transfer && form.from_account_id ? parseInt(form.from_account_id) : undefined,
         paid: form.paid, no_count: form.no_count, notes: form.notes || undefined,
         is_shared: form.is_shared, shared_between, my_share,
+        tag_ids: form.tag_ids.length ? form.tag_ids : undefined,
       })
       if (pendingFiles.length) {
         const fd = new FormData()
@@ -307,6 +310,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
       qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'all' })
       qc.invalidateQueries({ queryKey: ['annual'], refetchType: 'all' })
       qc.invalidateQueries({ queryKey: ['accounts-summary'], refetchType: 'all' })
+      if (mv.tag_ids?.length) qc.invalidateQueries({ queryKey: ['tags'] })
       onMovementCreated?.(mv.id)
       onClose()
     },
@@ -356,6 +360,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
       paid: tpl.paid, no_count: tpl.no_count, notes: tpl.notes,
       is_shared: false, shared_between: '2', my_share: '',
       splits: [], huchas: [], huchasManual: false,
+      tag_ids: prev.tag_ids,
     }))
     setPanel('form')
   }
@@ -721,6 +726,10 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
                     })()}
                   </div>
                 )}
+                <div>
+                  <label className={LBL}>Etiquetas</label>
+                  <TagPicker value={form.tag_ids} onChange={ids => set('tag_ids', ids)} inputClassName={INP} />
+                </div>
                 <div>
                   <label className={LBL}>{t('common.notes')}</label>
                   <textarea value={form.notes} onChange={e => set('notes', e.target.value)}

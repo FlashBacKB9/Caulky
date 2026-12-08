@@ -17,6 +17,7 @@ const BASE = [
   '/accounts/summary',
   '/accounts/credit-cycles',
   '/templates',
+  '/tags',
   '/real-accounts',
   '/investments/funds',
   '/investments/summary',
