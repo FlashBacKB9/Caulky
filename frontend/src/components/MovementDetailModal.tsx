@@ -7,7 +7,8 @@ import SplitCategoryModal, { SplitSummary } from './SplitCategoryModal'
 import { MULTI_TYPE, mainSplitType } from '../utils/splits'
 import { type MovementType } from '../api/movementTypes'
 import FileUpload from './FileUpload'
-import TagPicker from './TagPicker'
+import TagMenuButton from './TagMenuButton'
+import { TagPanel } from './TagsView'
 import { X, Trash2, Copy, ArrowLeft, CreditCard, ChevronRight } from 'lucide-react'
 import { useSharedMovements } from '../hooks/useSharedMovements'
 import { t } from '../utils/i18n'
@@ -185,9 +186,19 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
       ? [{ movement_type_id: parseInt(draft.movement_type_id), money: Math.abs(parseFloat(draft.money)) }]
       : []
 
-  // Etiquetas: solo se envían si han cambiado
+  // Etiquetas: se guardan al momento desde la cabecera, sin esperar a «Guardar»
   const [tagIds, setTagIds] = useState<number[]>(movement.tag_ids ?? [])
-  const tagsDirty = tagIds.join(',') !== (movement.tag_ids ?? []).join(',')
+  const [tagPanel, setTagPanel] = useState<number | null>(null)
+  const tagMut = useMutation({
+    mutationFn: (ids: number[]) => updateMovement(movement.id, { tag_ids: ids }),
+    onSuccess: mv => {
+      setTagIds(mv.tag_ids ?? [])
+      qc.invalidateQueries({ queryKey: ['movements'], refetchType: 'all' })
+      qc.invalidateQueries({ queryKey: ['tags'] })
+    },
+    onError: () => setTagIds(movement.tag_ids ?? []),
+  })
+  const changeTags = (ids: number[]) => { setTagIds(ids); tagMut.mutate(ids) }
 
   const selType = isSplit ? undefined : types.find(t => String(t.id) === draft.movement_type_id)
 
@@ -240,8 +251,8 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onMouseDown={onClose}>
       <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-md max-h-full flex flex-col" onMouseDown={e => e.stopPropagation()}>
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-gray-100 dark:border-gray-800">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 border-b border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
             {onBack && (
               <button onClick={onBack} title={t('detail.back')}
                 className="p-1.5 -ml-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-400 hover:text-gray-600">
@@ -250,9 +261,12 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
             )}
             <h2 className="text-base font-semibold text-gray-800 dark:text-white truncate">{t('detail.title')}</h2>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-400 hover:text-gray-600">
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center justify-end gap-1 min-w-0">
+            <TagMenuButton value={tagIds} onChange={changeTags} onOpenTag={tg => setTagPanel(tg.id)} />
+            <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-400 hover:text-gray-600 shrink-0">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Fields */}
@@ -444,12 +458,6 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
             </div>
           )}
 
-          {/* Etiquetas */}
-          <div>
-            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Etiquetas</label>
-            <TagPicker value={tagIds} onChange={setTagIds} inputClassName={IN} />
-          </div>
-
           {/* Notas */}
           <div>
             <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('common.notes')}</label>
@@ -519,7 +527,6 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
             <button onClick={() => updateMut.mutate({
                 ...draftPayload(draft, movement),
                 ...(splitsDirty ? { splits: draft.is_transfer ? [] : splits } : {}),
-                ...(tagsDirty ? { tag_ids: tagIds } : {}),
                 ...(!draft.is_transfer && !isSplit && poolForType(draft.movement_type_id, types, accounts) ? { huchas } : {}),
               })} disabled={updateMut.isPending || (!draft.is_transfer && !isSplit && !huchasOk)}
               className="px-4 py-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-lg hover:bg-gray-700 dark:hover:bg-gray-100 transition-colors disabled:opacity-50">
@@ -528,6 +535,10 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
           </div>
         </div>
       </div>
+      {tagPanel !== null && (
+        <TagPanel tagId={tagPanel} onClose={() => setTagPanel(null)}
+          onOpen={mv => { setTagPanel(null); if (mv.id !== movement.id) onOpen(mv) }} />
+      )}
       {splitOpen && (
         <SplitCategoryModal types={types} initial={splitInitial} total={Math.abs(parseFloat(draft.money)) || 0}
           onCancel={() => setSplitOpen(false)} onSave={saveSplits} />

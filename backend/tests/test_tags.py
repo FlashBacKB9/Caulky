@@ -146,3 +146,18 @@ async def test_backup_round_trip(db, user):
     assert (r.name, r.color, r.count) == ("Seguro coche", "#123456", 1)
     [mv] = await list_movements(year=None, month=None, unassigned=False, db=db, user=user)
     assert mv.tag_ids == [r.id]
+
+
+async def test_nearest_date(db, user):
+    """Para ordenar la lista: la fecha de sus movimientos más cercana a hoy, pasada o futura."""
+    from datetime import timedelta
+    rh = await _setup(db, user)
+    a = await create_tag(TagCreate(name="Lejana"), db, user)
+    b = await create_tag(TagCreate(name="Próxima"), db, user)
+    today = date.today()
+    await create_movement(MovementCreate(name="x", money=1, date=today - timedelta(days=200), movement_type_id=rh.id, tag_ids=[a.id]), db, user)
+    await create_movement(MovementCreate(name="y", money=1, date=today - timedelta(days=90), movement_type_id=rh.id, tag_ids=[b.id]), db, user)
+    await create_movement(MovementCreate(name="z", money=1, date=today + timedelta(days=3), movement_type_id=rh.id, tag_ids=[b.id]), db, user)
+    by_name = {t.name: t for t in await list_tags(db, user)}
+    assert by_name["Próxima"].nearest_days == 3 and by_name["Próxima"].nearest_date == str(today + timedelta(days=3))
+    assert by_name["Lejana"].nearest_days == 200

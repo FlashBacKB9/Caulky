@@ -8,6 +8,7 @@ from app.models.real_account import real_account_accounts
 from app.models.movement import Movement
 from app.models.movement_split import MovementSplit
 from app.models.movement_hucha import MovementHucha
+from app.models.tag import MovementTag
 from app.models.hucha_move import HuchaMove
 from app.services import huchas as huchas_svc
 from app.models.movement_type import MovementType
@@ -378,6 +379,7 @@ async def delete_account(
         if linked_type_ids:
             doomed = doomed.union(select(Movement.id).where(Movement.movement_type_id.in_(linked_type_ids), Movement.user_id == user.id))
         await db.execute(sa_delete(MovementSplit).where(MovementSplit.movement_id.in_(doomed)))
+        await db.execute(sa_delete(MovementTag).where(MovementTag.movement_id.in_(doomed)))
         if linked_type_ids:
             await db.execute(sa_delete(Movement).where(Movement.movement_type_id.in_(linked_type_ids), Movement.user_id == user.id))
         await db.execute(sa_delete(Movement).where(Movement.account_id == account_id, Movement.user_id == user.id))

@@ -46,6 +46,9 @@ class TagRead(BaseModel):
     pending_count: int = 0
     first_date: Optional[str] = None
     last_date: Optional[str] = None
+    # Fecha de sus movimientos más cercana a hoy (antes o después): para ordenar la lista
+    nearest_date: Optional[str] = None
+    nearest_days: Optional[int] = None
 
     model_config = {"from_attributes": True}
 

@@ -194,6 +194,7 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
                 await db.execute(sa_delete(MovementTag).where(MovementTag.movement_id.in_(mv_ids2)))
             await db.execute(sa_delete(Movement).where(Movement.user_id == uid))
         if rm:
+            await db.execute(sa_delete(MovementTag).where(MovementTag.tag_id.in_(select(Tag.id).where(Tag.user_id == uid))))
             await db.execute(sa_delete(Tag).where(Tag.user_id == uid))
         if rt or ra or rg:
             await db.execute(sa_delete(MovementType).where(MovementType.user_id == uid))
@@ -432,6 +433,7 @@ async def reset_system(db: AsyncSession = Depends(get_db), user: User = Depends(
         await db.execute(sa_delete(MovementSplit).where(MovementSplit.movement_id.in_(mv_ids)))
         await db.execute(sa_delete(MovementHucha).where(MovementHucha.movement_id.in_(mv_ids)))
         await db.execute(sa_delete(MovementTag).where(MovementTag.movement_id.in_(mv_ids)))
+    await db.execute(sa_delete(MovementTag).where(MovementTag.tag_id.in_(select(Tag.id).where(Tag.user_id == uid))))
     await db.execute(sa_delete(Tag).where(Tag.user_id == uid))
     await db.execute(sa_delete(InvestmentFund).where(InvestmentFund.user_id == uid))
     await db.execute(sa_delete(Movement).where(Movement.user_id == uid))
