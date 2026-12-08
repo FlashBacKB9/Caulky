@@ -17,7 +17,16 @@ export interface Tag {
   pending_count: number
   first_date?: string | null
   last_date?: string | null
+  /** Fecha de sus movimientos más cercana a hoy (antes o después) y a cuántos días está. */
+  nearest_date?: string | null
+  nearest_days?: number | null
 }
+
+/** Las más cercanas a hoy primero (pasado o futuro); las que no tienen movimientos, al final. */
+export const byNearest = (a: Tag, b: Tag) =>
+  (a.nearest_days ?? Infinity) - (b.nearest_days ?? Infinity)
+  || (b.nearest_date ?? '').localeCompare(a.nearest_date ?? '')
+  || a.name.localeCompare(b.name)
 
 export const TAG_COLORS = [
   '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6',

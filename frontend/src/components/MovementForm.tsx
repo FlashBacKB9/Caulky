@@ -3,11 +3,13 @@ import { t } from '../utils/i18n'
 import { useSharedMovements } from '../hooks/useSharedMovements'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getMovementTypes, type MovementType } from '../api/movementTypes'
-import { createMovement, type MovementHucha, type MovementSplit } from '../api/movements'
+import { createMovement, type Movement, type MovementHucha, type MovementSplit } from '../api/movements'
 import { HuchaSplitField } from './HuchaSplit'
 import { poolForType } from '../utils/huchas'
 import SplitCategoryModal, { SplitSummary } from './SplitCategoryModal'
-import TagPicker from './TagPicker'
+import TagMenuButton from './TagMenuButton'
+import { TagPanel } from './TagsView'
+import MovementDetailModal from './MovementDetailModal'
 import { MULTI_TYPE, mainSplitType } from '../utils/splits'
 import { getAccountsSummary } from '../api/accounts'
 import api from '../api/client'
@@ -212,6 +214,9 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
     tag_ids: [] as number[],
   })
   const [huchasOk, setHuchasOk] = useState(true)
+  // Información de una etiqueta (panel a la derecha) y un movimiento abierto desde ella
+  const [tagPanel, setTagPanel] = useState<number | null>(null)
+  const [detailMv, setDetailMv] = useState<Movement | null>(null)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
 
   // ── Categoría múltiple ───────────────────────────────────────────────────────
@@ -563,9 +568,14 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
               )}
               <h2 className="font-semibold text-gray-800 dark:text-white text-lg">{panelTitle}</h2>
             </div>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center justify-end gap-1 min-w-0">
+              {panel === 'form' && (
+                <TagMenuButton value={form.tag_ids} onChange={ids => set('tag_ids', ids)} onOpenTag={tg => setTagPanel(tg.id)} />
+              )}
+              <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div className="px-6 py-5 flex-1">
@@ -726,10 +736,6 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
                     })()}
                   </div>
                 )}
-                <div>
-                  <label className={LBL}>Etiquetas</label>
-                  <TagPicker value={form.tag_ids} onChange={ids => set('tag_ids', ids)} inputClassName={INP} />
-                </div>
                 <div>
                   <label className={LBL}>{t('common.notes')}</label>
                   <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
@@ -1180,6 +1186,10 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
         <SplitCategoryModal types={types} initial={splitInitial} total={Math.abs(parseFloat(form.money)) || 0}
           onCancel={() => setSplitOpen(false)} onSave={saveSplits} />
       )}
+      {tagPanel !== null && (
+        <TagPanel tagId={tagPanel} onClose={() => setTagPanel(null)} onOpen={mv => { setTagPanel(null); setDetailMv(mv) }} />
+      )}
+      {detailMv && <MovementDetailModal movement={detailMv} types={types} onClose={() => setDetailMv(null)} />}
     </div>
   )
 }

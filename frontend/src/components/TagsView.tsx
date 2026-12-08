@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Clock, MoreHorizontal, Pencil, Table2, Tag as TagIcon, Trash2 } from 'lucide-react'
+import { ChevronDown, Clock, MoreHorizontal, Pencil, Table2, Tag as TagIcon, Trash2, X } from 'lucide-react'
 import { getMovements, type Movement } from '../api/movements'
 import { deleteTag, getTags, tagColor, TAG_COLORS, updateTag, type Tag } from '../api/tags'
 import type { MovementType } from '../api/movementTypes'
@@ -122,10 +123,13 @@ function Column({ title, mvs, total, tone, onOpen }: {
   )
 }
 
-function TagCard({ group, onOpen, onShowInTable }: {
+function TagCard({ group, onOpen, onShowInTable, inPanel, onDeleted }: {
   group: TagGroup
   onOpen: (mv: Movement) => void
   onShowInTable: (tagId: number) => void
+  /** Dentro del panel lateral: sin plegar y con las dos columnas desde pantallas pequeñas */
+  inPanel?: boolean
+  onDeleted?: () => void
 }) {
   const qc = useQueryClient()
   const { fmt } = useCurrency()
@@ -145,7 +149,7 @@ function TagCard({ group, onOpen, onShowInTable }: {
     onSuccess: invalidate,
     onError: (e: { response?: { data?: { detail?: string } } }) => alert(e.response?.data?.detail ?? 'No se pudo guardar'),
   })
-  const delMut = useMutation({ mutationFn: () => deleteTag(tag.id), onSuccess: invalidate })
+  const delMut = useMutation({ mutationFn: () => deleteTag(tag.id), onSuccess: () => { invalidate(); onDeleted?.() } })
 
   const rename = () => {
     setMenu(false)
@@ -160,17 +164,17 @@ function TagCard({ group, onOpen, onShowInTable }: {
   const pendingNames = (l: Movement[]) => l.map(mv => ({ id: mv.id, name: mv.name, amount: mv.dinero, mv }))
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm"
-      style={{ borderLeft: `4px solid ${color}` }}>
+    <div className={inPanel ? '' : 'bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm'}
+      style={inPanel ? undefined : { borderLeft: `4px solid ${color}` }}>
       {/* Cabecera */}
       <div className="flex items-center gap-2 px-4 pt-3">
-        <button type="button" onClick={() => setOpen(o => !o)} className="flex items-center gap-2 min-w-0 flex-1 text-left">
+        <button type="button" onClick={() => { if (!inPanel) setOpen(o => !o) }} className="flex items-center gap-2 min-w-0 flex-1 text-left">
           <TagIcon className="w-4 h-4 shrink-0" style={{ color }} />
           <span className="font-semibold text-gray-800 dark:text-gray-100 truncate">{tag.name}</span>
           <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">
             {count} mov.{group.last && ` · ${group.first === group.last ? fmtDate(group.last) : `${fmtDate(group.first)} – ${fmtDate(group.last)}`}`}
           </span>
-          <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`} />
+          {!inPanel && <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`} />}
         </button>
         <div className="relative shrink-0">
           <button type="button" onClick={() => setMenu(m => !m)} title="Opciones de la etiqueta"
@@ -207,7 +211,7 @@ function TagCard({ group, onOpen, onShowInTable }: {
       </div>
 
       {/* Resumen */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-4 py-3">
+      <div className={`grid grid-cols-2 gap-3 px-4 py-3 ${inPanel ? '' : 'sm:grid-cols-4'}`}>
         <Stat label="Gastado" value={fmt(Math.abs(tt.spent))} tone="red"
           sub={`${group.spent.filter(mv => !isPending(mv)).length} gasto${group.spent.filter(mv => !isPending(mv)).length === 1 ? '' : 's'}`} />
         <Stat label="Recaudado" value={fmt(tt.received)} tone="green"
@@ -250,8 +254,8 @@ function TagCard({ group, onOpen, onShowInTable }: {
       )}
 
       {/* Gastos | Ingresos */}
-      {open && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 px-4 pb-4">
+      {(open || inPanel) && (
+        <div className={`grid grid-cols-1 gap-3 px-4 pb-4 ${inPanel ? 'sm:grid-cols-2' : 'lg:grid-cols-2'}`}>
           <Column title="Gastos" mvs={group.spent} total={Math.round((tt.spent + tt.pendingOut) * 100) / 100} tone="red" onOpen={onOpen} />
           <Column title="Ingresos y devoluciones" mvs={group.income} total={Math.round((tt.received + tt.pendingIn) * 100) / 100} tone="green" onOpen={onOpen} />
         </div>
@@ -302,6 +306,55 @@ export default function TagsView({ types, search = '', onShowInTable }: {
         <TagCard key={g.tag.id} group={g} onOpen={setSelectedMv} onShowInTable={onShowInTable} />
       ))}
       {selectedMv && <MovementDetailModal movement={selectedMv} types={types} onClose={() => setSelectedMv(null)} />}
+    </div>
+  )
+}
+
+/**
+ * Panel a la derecha con la información de una etiqueta (lo mismo que su tarjeta en la vista
+ * por etiquetas). Pulsar un movimiento llama a `onOpen`.
+ */
+export function TagPanel({ tagId, onClose, onOpen }: {
+  tagId: number
+  onClose: () => void
+  onOpen: (mv: Movement) => void
+}) {
+  const navigate = useNavigate()
+  const { data: tags = [] } = useQuery({ queryKey: ['tags'], queryFn: getTags })
+  const { data: movements = [], isLoading } = useQuery({
+    queryKey: ['movements', 'all-for-tags'],
+    queryFn: () => getMovements(),
+  })
+  const tag = tags.find(t => t.id === tagId)
+  const group = useMemo(() => tag ? buildGroups([tag], movements)[0] : null, [tag, movements])
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-[60] flex justify-end bg-black/30" onMouseDown={e => { e.stopPropagation(); onClose() }}>
+      <div className="h-full w-full max-w-2xl bg-white dark:bg-gray-900 shadow-2xl flex flex-col"
+        style={{ borderLeft: `4px solid ${tag ? tagColor(tag) : '#9ca3af'}` }}
+        onMouseDown={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-4 pt-3 shrink-0">
+          <span className="text-xs font-medium uppercase tracking-wide text-gray-400">Etiqueta</span>
+          <button type="button" onClick={onClose} title="Cerrar"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {isLoading || !tags.length
+            ? <p className="px-4 py-3 text-sm text-gray-400">Cargando…</p>
+            : group
+              ? <TagCard group={group} inPanel onOpen={onOpen} onDeleted={onClose}
+                  onShowInTable={id => { onClose(); navigate(`/movements?tag=${id}`) }} />
+              : <p className="px-4 py-3 text-sm text-gray-400">Esta etiqueta ya no existe.</p>}
+        </div>
+      </div>
     </div>
   )
 }

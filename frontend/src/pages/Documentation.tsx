@@ -204,7 +204,7 @@ Ejemplo: marcar como pagados todos los movimientos de enero:
 
 Las etiquetas agrupan movimientos de cualquier tipo y cuenta para seguir algo concreto: «Seguro coche», «Cumple David 2026», «Viaje Roma»… Un movimiento puede llevar varias.
 
-- **Poner**: en el campo «Etiquetas» al crear o editar un movimiento. Escribe y elige una de la lista, o pulsa Intro para crearla si no existe. Para varios a la vez: selecciónalos en la tabla → Modificar campo → «Poner etiqueta» (o «Quitar etiqueta»).
+- **Poner**: con el botón de la etiqueta, arriba en la ventana del movimiento (también al crear uno nuevo). La lista sale con las de fecha más cercana a hoy arriba (pasada o futura) y marca las que ya lleva; pulsar una la pone o la quita al momento. Escribe para buscar o pulsa Intro para crear una nueva. Las que lleva salen junto al título: pulsando una se abre a la derecha su resumen, con lo gastado, lo recaudado, lo pendiente y sus gastos e ingresos. Para varios a la vez: selecciónalos en la tabla → Modificar campo → «Poner etiqueta» (o «Quitar etiqueta»).
 - **Ver**: salen junto al nombre; al pulsar una, la tabla se filtra por ella. El filtro avanzado tiene el campo «Etiqueta» (también en Gráficos) y se puede guardar como favorito.
 - **Agrupar**: el botón de la etiqueta (entre ordenar y los filtros rápidos) muestra una tarjeta por etiqueta, de la más reciente a la más antigua, con lo gastado, lo recaudado, lo pendiente de cobrar (los movimientos sin pagar o sin contar, p. ej. Bizum que aún no han llegado, con su nombre), lo que te cuesta ahora y si se cierra todo, y los gastos e ingresos en dos columnas. Desde su menú (⋯) se cambia el nombre o el color, se ve en la tabla o se elimina (los movimientos se quedan).
 

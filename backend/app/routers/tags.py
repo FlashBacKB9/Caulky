@@ -1,5 +1,7 @@
 """Etiquetas: agrupar movimientos sueltos («Seguro coche», «Cumple David 2026») y ver su
 balance: lo gastado, lo que ha vuelto (devoluciones, Bizum) y lo que falta por llegar."""
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,6 +48,7 @@ async def _stats(db: AsyncSession, tags: list[Tag]) -> list[TagRead]:
     out = {t.id: TagRead(id=t.id, name=t.name, color=t.color) for t in tags}
     if not out:
         return []
+    today = date.today()
     res = await db.execute(
         select(Movement).where(Movement.id.in_(
             select(MovementTag.movement_id).where(MovementTag.tag_id.in_(list(out)))
@@ -59,6 +62,7 @@ async def _stats(db: AsyncSession, tags: list[Tag]) -> list[TagRead]:
         d = round(data.dinero, 2)
         pending = mv.no_count or not mv.paid
         day = str(mv.date)
+        dist = abs((mv.date - today).days)
         for tid in data.tag_ids:
             r = out.get(tid)
             if r is None:
@@ -66,6 +70,8 @@ async def _stats(db: AsyncSession, tags: list[Tag]) -> list[TagRead]:
             r.count += 1
             r.first_date = min(r.first_date or day, day)
             r.last_date = max(r.last_date or day, day)
+            if r.nearest_days is None or dist < r.nearest_days or (dist == r.nearest_days and day > (r.nearest_date or "")):
+                r.nearest_days, r.nearest_date = dist, day
             if pending:
                 r.pending += d
                 r.pending_count += 1
