@@ -7,8 +7,10 @@ android {
         applicationId "app.caulky.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Cada compilación lleva un número mayor (minutos desde 1970): así Android la instala
+        // como actualización en lugar de decir que esa versión ya está instalada
+        versionCode ((System.currentTimeMillis() / 60000L) as int)
+        versionName "1.1 (" + new Date().format("dd/MM/yyyy HH:mm") + ")"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
