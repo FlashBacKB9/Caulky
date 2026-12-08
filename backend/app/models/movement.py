@@ -30,6 +30,10 @@ class Movement(Base):
     # Liquidación de tarjeta: fecha de corte del ciclo que cobra este traspaso
     credit_cycle_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     credit_cycle_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Borrador: gasto detectado en una notificación del móvil (APK) que falta confirmar. No
+    # cuenta en nada (va con no_count) hasta que se confirma; source_ref evita repetirlo.
+    draft: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    source_ref: Mapped[str | None] = mapped_column(String(200), nullable=True, index=True)
     is_shared: Mapped[bool] = mapped_column(Boolean, default=False)
     shared_between: Mapped[int | None] = mapped_column(Integer, nullable=True)
     my_share: Mapped[float | None] = mapped_column(Numeric(12, 2), nullable=True)

@@ -14,6 +14,34 @@ import { t } from '../../utils/i18n'
 import AppIcon, { ICON_KEYS } from '../../components/AppIcon'
 import { Section, PALETTE_COLORS, FadingScrollList, InlineInput, ColorPicker } from './shared'
 
+// ── Tarjetas de la cuenta (gastos detectados en el móvil) ─────────────────────
+
+const CARD_CATEGORIES = new Set<AccountCategory>(['corriente', 'ahorro', 'credito'])
+
+/** «1234,5678» → «1234, 5678»; solo grupos de 4 dígitos (lo demás se ignora) */
+function normalizeDigits(v: string): string | null {
+  const groups = [...new Set(v.match(/\d+/g) ?? [])].filter(g => g.length === 4)
+  return groups.length ? groups.join(', ') : null
+}
+
+function CardDigitsField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const bad = (value.match(/\d+/g) ?? []).some(g => g.length !== 4)
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">Tarjetas (4 últimos dígitos)</span>
+        <input value={value} onChange={e => onChange(e.target.value.replace(/[^\d,\s]/g, ''))} placeholder="1234, 5678"
+          inputMode="numeric"
+          className="flex-1 min-w-0 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 rounded-lg px-2.5 py-1 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-400" />
+      </div>
+      <p className={`text-[11px] ${bad ? 'text-red-500' : 'text-gray-400 dark:text-gray-500'}`}>
+        {bad ? 'Cada tarjeta son 4 dígitos; los grupos de otra longitud no se guardan.'
+          : 'Los gastos que detecta el móvil con esa tarjeta (••1234) van a esta cuenta.'}
+      </p>
+    </div>
+  )
+}
+
 // ── Credit card fields ────────────────────────────────────────────────────────
 
 interface CreditDraft { limit: string; cutoff: string; charge: string; payId: string; auto: boolean }
@@ -165,6 +193,7 @@ function AccountCard({ account, allTypes, payAccounts, fmt, onDeleted, onMoveUp,
     account.interest_tax_rate != null ? String(Math.round(account.interest_tax_rate * 10000) / 100) : '19'
   )
   const [credit, setCredit]         = useState<CreditDraft>(() => creditDraftFrom(account))
+  const [cardDigits, setCardDigits] = useState(account.card_digits ?? '')
   const [confirming, setConfirming] = useState(false)
   const [movCount, setMovCount]     = useState(0)
   const [showModal, setShowModal]   = useState(false)
@@ -189,6 +218,7 @@ function AccountCard({ account, allTypes, payAccounts, fmt, onDeleted, onMoveUp,
         // Se guarda como fracción (19 % → 0.19)
         interest_tax_rate: interestOn && interestTax !== '' ? parseFloat(interestTax) / 100 : null,
         ...creditPayload(category, credit),
+        card_digits: CARD_CATEGORIES.has(category) ? normalizeDigits(cardDigits) : null,
       })
       if (!account.is_main) {
         const prevLinked = new Set(allTypes.filter(t => t.linked_account_id === account.id).map(t => t.id))
@@ -241,6 +271,7 @@ function AccountCard({ account, allTypes, payAccounts, fmt, onDeleted, onMoveUp,
     setInterestTax(account.interest_tax_rate != null ? String(Math.round(account.interest_tax_rate * 10000) / 100) : '19')
     setLinkedIds(new Set(allTypes.filter(t => t.linked_account_id === account.id).map(t => t.id)))
     setCredit(creditDraftFrom(account))
+    setCardDigits(account.card_digits ?? '')
     setEditing(false)
   }
 
@@ -324,6 +355,9 @@ function AccountCard({ account, allTypes, payAccounts, fmt, onDeleted, onMoveUp,
           {category === 'credito' && (
             <CreditFieldsEditor draft={credit} onChange={setCredit}
               payAccounts={payAccounts.filter(a => a.id !== account.id)} />
+          )}
+          {CARD_CATEGORIES.has(category) && (
+            <CardDigitsField value={cardDigits} onChange={setCardDigits} />
           )}
           {/* Cuenta remunerada: alimenta la pestaña de Inversiones → Cuentas remuneradas */}
           <div className="space-y-2 pt-1 border-t border-gray-50 dark:border-gray-800">

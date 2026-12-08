@@ -30,6 +30,8 @@ export interface Account {
   credit_available: number | null
   /** Cuenta «sin repartir» de un tipo de ahorro que reparte entre huchas */
   hucha_pool?: boolean
+  /** Últimos 4 dígitos de sus tarjetas, separados por comas: asignan los gastos detectados en el móvil */
+  card_digits?: string | null
 }
 
 /** Campos editables de una tarjeta de crédito */
@@ -62,7 +64,7 @@ export const updateAccount = (id: number, initial_balance: number) =>
   api.put<Account>(`/accounts/${id}`, { initial_balance }).then(r => r.data)
 
 export const updateAccountFull = (id: number, patch: Partial<Pick<Account, 'name' | 'color' | 'icon' | 'initial_balance' | 'category' | 'depreciation_rate' | 'value_date' | 'new_car'
-    | 'interest_enabled' | 'interest_type_id' | 'interest_tax_rate'> & CreditFields>) =>
+    | 'interest_enabled' | 'interest_type_id' | 'interest_tax_rate' | 'card_digits'> & CreditFields>) =>
   api.put<Account>(`/accounts/${id}`, patch).then(r => r.data)
 
 export const createAccount = (body: { name: string; color: string; icon: string; initial_balance: number; category: AccountCategory; depreciation_rate?: number | null; value_date?: string | null; new_car?: boolean } & Partial<CreditFields>) =>
