@@ -76,7 +76,7 @@ TABLE_ES = {
 FIELD_ES = {
     "name": "nombre", "money": "importe", "date": "fecha", "bank_date": "fecha de banco",
     "notes": "notas", "movement_type_id": "tipo", "account_id": "cuenta",
-    "from_account_id": "cuenta de origen", "paid": "pagado", "no_count": "no cuenta",
+    "from_account_id": "cuenta de origen", "paid": "pagado", "no_count": "no cuenta", "draft": "borrador",
     "initial_balance": "saldo inicial", "credit_last_cycle_end": "último ciclo cobrado",
 }
 

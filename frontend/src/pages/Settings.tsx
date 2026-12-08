@@ -16,6 +16,7 @@ import ApiTab from './settings/ApiTab'
 import { useSearchParams } from 'react-router-dom'
 import { isNative } from '../offline/platform'
 import WidgetsTab from '../offline/WidgetsTab'
+import DetectTab from '../offline/DetectTab'
 
 const SETTINGS_TABS = [
   { id: 'cuentas',        labelKey: 'settings.accounts'  },
@@ -30,8 +31,10 @@ const SETTINGS_TABS = [
   { id: 'sistema',        label:    'Sistema'              },
 ] as const
 
-// APK: colores de los widgets del escritorio
-const TABS = isNative ? [...SETTINGS_TABS, { id: 'widgets', label: 'Widgets' } as const] : SETTINGS_TABS
+// APK: colores de los widgets del escritorio y gastos detectados en las notificaciones
+const TABS = isNative
+  ? [...SETTINGS_TABS, { id: 'widgets', label: 'Widgets' } as const, { id: 'detectados', label: 'Gastos automáticos' } as const]
+  : SETTINGS_TABS
 
 export default function Settings() {
   const { fmt } = useCurrency()
@@ -87,6 +90,7 @@ export default function Settings() {
         {activeTab === 'api'           && <ApiTab />}
         {activeTab === 'sistema'       && <SistemaTab />}
         {activeTab === 'widgets'       && <WidgetsTab />}
+        {activeTab === 'detectados'    && <DetectTab />}
       </div>
     </div>
   )

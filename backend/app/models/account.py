@@ -32,6 +32,9 @@ class Account(Base):
     credit_pay_account_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     credit_auto_charge: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     credit_last_cycle_end: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
+    # Últimos 4 dígitos de las tarjetas de esta cuenta, separados por comas («1234, 5678»):
+    # con ellos se asignan los gastos detectados en los avisos de pago del móvil
+    card_digits: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Hucha «sin repartir»: recibe el ahorro de su tipo vinculado que no se ha repartido
     # entre las huchas (ver MovementHucha)
     hucha_pool: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")

@@ -62,6 +62,8 @@ class MovementCreate(MovementBase):
 
 class MovementUpdate(BaseModel):
     """All fields optional — supports partial (field-only) updates."""
+    # Solo para confirmar un borrador (False); al confirmarlo pasa a contar
+    draft: Optional[bool] = None
     name: Optional[str] = None
     money: Optional[float] = None
     date: Optional[_Date] = None
@@ -84,6 +86,8 @@ class MovementUpdate(BaseModel):
 
 class MovementRead(MovementBase):
     id: int
+    # Gasto detectado en el móvil, pendiente de confirmar
+    draft: bool = False
     dinero: float = 0.0
     label: str = "Gasto"
     color: str = "#6b7280"

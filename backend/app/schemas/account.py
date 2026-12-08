@@ -29,6 +29,7 @@ class AccountRead(BaseModel):
     credit_available: float | None = None
     # Cuenta «sin repartir» de un tipo que reparte entre huchas
     hucha_pool: bool = False
+    card_digits: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -50,6 +51,7 @@ class AccountCreate(BaseModel):
     credit_charge_day: int | None = None
     credit_pay_account_id: int | None = None
     credit_auto_charge: bool = True
+    card_digits: str | None = None
 
 
 class AccountPatch(BaseModel):
@@ -72,6 +74,12 @@ class AccountPatch(BaseModel):
     # Último corte ya cobrado. Retrasarlo hace que la app genere las liquidaciones de los
     # ciclos posteriores como en el uso normal (útil para dar de alta una tarjeta con historia)
     credit_last_cycle_end: datetime.date | None = None
+    card_digits: str | None = None
+
+    @field_validator("card_digits")
+    @classmethod
+    def _digits(cls, v: str | None) -> str | None:
+        return normalize_card_digits(v)
 
     @field_validator("credit_last_cycle_end")
     @classmethod
@@ -79,6 +87,17 @@ class AccountPatch(BaseModel):
         if v is not None and v > datetime.date.today():
             raise ValueError("El último corte cobrado no puede ser una fecha futura")
         return v
+
+
+def normalize_card_digits(v: str | None) -> str | None:
+    """«1234,5678 » → «1234, 5678»; cada grupo son 4 dígitos."""
+    if v is None:
+        return None
+    parts = [p.strip() for p in v.replace(";", ",").split(",") if p.strip()]
+    for p in parts:
+        if not (len(p) == 4 and p.isdigit()):
+            raise ValueError("Cada tarjeta son los 4 últimos dígitos, separados por comas")
+    return ", ".join(dict.fromkeys(parts)) or None
 
 
 class AccountUpdate(BaseModel):

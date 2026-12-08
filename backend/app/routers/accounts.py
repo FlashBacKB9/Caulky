@@ -13,7 +13,7 @@ from app.services import huchas as huchas_svc
 from app.models.movement_type import MovementType
 from app.models.income_expense_group import IncomeExpenseGroup
 from app.schemas.account import (
-    AccountRead, AccountCreate, AccountPatch, AccountsReorder, CreditChargeCreate, HuchaMoveRead, HuchaMovesCreate,
+    AccountRead, AccountCreate, AccountPatch, AccountsReorder, normalize_card_digits, CreditChargeCreate, HuchaMoveRead, HuchaMovesCreate,
 )
 from app.services.audit import write_log
 from app.services.credit import CREDIT_CATEGORY, create_charge, ensure_last_cycle_end, pending_cycles, sync_credit_charges
@@ -26,7 +26,7 @@ router = APIRouter(prefix="/accounts", tags=["accounts"])
 
 
 def _acc_snap(a: Account) -> dict:
-    return {"name": a.name, "color": a.color, "icon": a.icon, "initial_balance": float(a.initial_balance), "category": a.category, "depreciation_rate": float(a.depreciation_rate) if a.depreciation_rate is not None else None, "value_date": str(a.value_date) if a.value_date else None, "new_car": a.new_car, "credit_limit": float(a.credit_limit) if a.credit_limit is not None else None, "credit_cutoff_day": a.credit_cutoff_day, "credit_charge_day": a.credit_charge_day, "credit_pay_account_id": a.credit_pay_account_id, "credit_auto_charge": a.credit_auto_charge}
+    return {"name": a.name, "color": a.color, "icon": a.icon, "initial_balance": float(a.initial_balance), "category": a.category, "depreciation_rate": float(a.depreciation_rate) if a.depreciation_rate is not None else None, "value_date": str(a.value_date) if a.value_date else None, "new_car": a.new_car, "credit_limit": float(a.credit_limit) if a.credit_limit is not None else None, "credit_cutoff_day": a.credit_cutoff_day, "credit_charge_day": a.credit_charge_day, "credit_pay_account_id": a.credit_pay_account_id, "credit_auto_charge": a.credit_auto_charge, "card_digits": a.card_digits}
 
 
 def _validate_credit(a: Account) -> None:
@@ -179,6 +179,7 @@ async def create_account(body: AccountCreate, db: AsyncSession = Depends(get_db)
         credit_limit=body.credit_limit, credit_cutoff_day=body.credit_cutoff_day,
         credit_charge_day=body.credit_charge_day, credit_pay_account_id=body.credit_pay_account_id,
         credit_auto_charge=body.credit_auto_charge,
+        card_digits=normalize_card_digits(body.card_digits),
     )
     _validate_credit(account)
     ensure_last_cycle_end(account)

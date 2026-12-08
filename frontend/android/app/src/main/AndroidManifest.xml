@@ -105,6 +105,16 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+        <!-- Gastos automáticos: lee los avisos de pago de Google Wallet e ING (Ajustes → Gastos automáticos) -->
+        <service
+            android:name=".ExpenseListenerService"
+            android:label="Caulky · gastos automáticos"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
     <!-- Android 11+: sin esto no se encuentra la app de cámara para la foto del ticket -->
@@ -118,4 +128,5 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

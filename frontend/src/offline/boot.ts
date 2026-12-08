@@ -8,6 +8,7 @@ import { closeFloating, detectFloating, isFloatingQuickAdd } from './floating'
 import { apiBase, getServerUrl, isNative } from './platform'
 import { CaulkyNative } from './native'
 import { pushWidgets } from './widgets'
+import { flushDetectedQueue } from './detect'
 
 /** Comprueba si el servidor contesta (ruta pública y ligera). */
 async function serverReachable(): Promise<boolean> {
@@ -92,7 +93,10 @@ export async function bootOffline() {
   // Widgets del escritorio: se refrescan al salir de la app y al cambiar el modo privacidad
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void pushWidgets()
+    // Gastos automáticos: lo que se quedó en cola sin conexión sale al volver a la app
+    else void flushDetectedQueue()
   })
   window.addEventListener('caulky-privacy-change', () => { void pushWidgets() })
   void pushWidgets()
+  void flushDetectedQueue()
 }

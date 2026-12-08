@@ -47,6 +47,8 @@ export interface Movement {
   files: MovementFile[]
   /** Categoría múltiple: si hay partes, movement_type_id es el tipo de la mayor. */
   splits?: MovementSplit[]
+  /** Borrador: gasto detectado en una notificación del móvil, sin confirmar (no cuenta). */
+  draft?: boolean
   /** Reparto entre huchas (tipos vinculados a una cuenta «sin repartir»). Lo que falta queda sin repartir. */
   huchas?: MovementHucha[]
 }

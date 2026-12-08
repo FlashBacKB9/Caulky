@@ -12,8 +12,9 @@ import { runAutoRecurring, computeDates, applyFormula, shiftWeekend, type Moveme
 import { getTemplates, updateTemplate } from '../api/templates'
 import FilterPanel, { applyAdvancedFilter, EMPTY_FILTER, type AdvancedFilter } from '../components/FilterPanel'
 import { buildPerspective, balanceDelta, amountForAccount, displayAmount, isNeutralSettlement } from '../utils/accountView'
-import { ArrowLeftRight, MessageSquare, Paperclip, Inbox, X, Check, Plus, SlidersHorizontal, ChevronUp, ChevronDown, Filter, Bookmark, Trash2, Table2, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Copy, GripVertical, Download, Users, Search, ArrowUpDown, Clock, EyeOff } from 'lucide-react'
+import { ArrowLeftRight, MessageSquare, Paperclip, Inbox, X, Check, Plus, SlidersHorizontal, ChevronUp, ChevronDown, Filter, Bookmark, Trash2, Table2, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Copy, GripVertical, Download, Users, Search, ArrowUpDown, Clock, EyeOff, Smartphone } from 'lucide-react'
 import { useCurrency } from '../hooks/useCurrency'
+import { ackDetected } from '../offline/detect'
 import { useDateFormat } from '../hooks/useDateFormat'
 import { t, getDayNames, getMonthNames } from '../utils/i18n'
 
@@ -194,12 +195,46 @@ function MovementContextMenu({ menu, onDuplicate, onDelete, onClose }: {
 // Envuelve el importe en una cápsula: ámbar con reloj si no está pagado, gris y entre
 // paréntesis si no cuenta (las dos cosas a la vez: borde ámbar discontinuo y gris).
 
-type QuickStatus = { unpaid: boolean; noCount: boolean }
-const NO_QUICK: QuickStatus = { unpaid: false, noCount: false }
+type QuickStatus = { unpaid: boolean; noCount: boolean; draft: boolean }
+const NO_QUICK: QuickStatus = { unpaid: false, noCount: false, draft: false }
 const passesQuick = (mv: Movement, q: QuickStatus) =>
-  (!q.unpaid && !q.noCount) || (q.unpaid && !mv.paid) || (q.noCount && !!mv.no_count)
+  (!q.unpaid && !q.noCount && !q.draft)
+  || (q.unpaid && !mv.paid)
+  // Los borradores también van con «no cuenta», pero tienen su propio filtro
+  || (q.noCount && !!mv.no_count && !mv.draft)
+  || (q.draft && !!mv.draft)
+
+// ── Borradores: gastos detectados en el móvil ─────────────────────────────────
+// Se ven semitransparentes y en violeta; al pulsarlos se confirman (pasan a contar) y se
+// abre el movimiento para editarlo.
+
+/** Suma de lo que se ve, sin los borradores (aún no cuentan) */
+const sumNoDrafts = (mvs: Movement[]) => mvs.reduce((s, mv) => s + (mv.draft ? 0 : mv.dinero), 0)
+
+const DRAFT_ROW = 'opacity-75 hover:opacity-100 bg-violet-50/60 dark:bg-violet-950/25'
+
+function useConfirmDraft(open: (mv: Movement) => void) {
+  const qc = useQueryClient()
+  const mut = useMutation({
+    mutationFn: (mv: Movement) => updateMovement(mv.id, { draft: false }),
+    onSuccess: updated => {
+      for (const key of ['movements', 'dashboard', 'annual', 'accounts-summary']) qc.invalidateQueries({ queryKey: [key] })
+      open(updated)
+    },
+  })
+  return (mv: Movement) => { if (!mut.isPending) mut.mutate(mv) }
+}
 
 function MarkedAmount({ mv, text, size = 'sm' }: { mv: Movement; text: string; size?: 'xs' | 'sm' }) {
+  if (mv.draft) {
+    return (
+      <span title="Borrador: detectado en el móvil, aún no cuenta. Púlsalo para confirmarlo"
+        className={`inline-flex items-center gap-0.5 rounded-full border border-dashed border-violet-400 dark:border-violet-500/70 bg-violet-50 dark:bg-violet-950/40 whitespace-nowrap ${size === 'xs' ? 'px-1 leading-4' : 'px-1.5 leading-5'}`}>
+        <Smartphone className={`${size === 'xs' ? 'w-2.5 h-2.5' : 'w-3 h-3'} shrink-0 text-violet-500 dark:text-violet-400`} strokeWidth={2.5} />
+        {text}
+      </span>
+    )
+  }
   const unpaid = !mv.paid
   const noCount = !!mv.no_count
   if (!unpaid && !noCount) return <>{text}</>
@@ -325,6 +360,7 @@ function CalendarView({ movements, types, selectedYear, perspective }: {
 
   const typeMap = useMemo(() => Object.fromEntries(types.map(t => [t.id, t])), [types])
   const [selectedMv, setSelectedMv] = useState<Movement | null>(null)
+  const confirmDraft = useConfirmDraft(setSelectedMv)
   const [ctxMenu, setCtxMenu] = useState<CtxMenu | null>(null)
   const [draggingId, setDraggingId] = useState<number | null>(null)
   const [dragOverDate, setDragOverDate] = useState<string | null>(null)
@@ -484,12 +520,12 @@ function CalendarView({ movements, types, selectedYear, perspective }: {
                 }`}>
                 <div className="flex items-center justify-between mb-1">
                   {/* El total del día no incluye liquidaciones de tarjeta: no son gasto ni ingreso */}
-                  {mvs.some(mv => !mv.credit_cycle_end && !(mv.is_transfer && mv.movement_type_id == null)) ? (
+                  {mvs.some(mv => !mv.draft && !mv.credit_cycle_end && !(mv.is_transfer && mv.movement_type_id == null)) ? (
                     <span className={`text-[10px] font-mono font-semibold leading-tight ${
-                      mvs.reduce((s, mv) => s + mv.dinero, 0) >= 0
+                      sumNoDrafts(mvs) >= 0
                         ? 'text-green-600 dark:text-green-400'
                         : 'text-red-500 dark:text-red-400'
-                    }`}>{fmtCal(mvs.reduce((s, mv) => s + mv.dinero, 0))}</span>
+                    }`}>{fmtCal(sumNoDrafts(mvs))}</span>
                   ) : <span />}
                   <div className="flex items-center gap-0.5">
                     {cell.current && (
@@ -513,9 +549,14 @@ function CalendarView({ movements, types, selectedYear, perspective }: {
                       draggable
                       onDragStart={e => { e.stopPropagation(); setDraggingId(mv.id) }}
                       onDragEnd={() => { setDraggingId(null); setDragOverDate(null) }}
-                      onClick={() => setSelectedMv(mv)}
+                      onClick={() => mv.draft ? confirmDraft(mv) : setSelectedMv(mv)}
+                      title={mv.draft ? 'Borrador detectado en el móvil: clic para confirmarlo' : undefined}
                       onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setCtxMenu({ x: e.clientX, y: e.clientY, mv }) }}
-                      className={`mb-1 rounded-md bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 px-1.5 py-1 cursor-grab active:cursor-grabbing hover:border-gray-300 dark:hover:border-gray-500 transition-all ${draggingId === mv.id ? 'opacity-40' : ''}`}>
+                      className={`mb-1 rounded-md px-1.5 py-1 cursor-grab active:cursor-grabbing transition-all ${
+                        mv.draft
+                          ? 'border border-dashed border-violet-400 dark:border-violet-500/70 bg-violet-50 dark:bg-violet-950/30 opacity-70 hover:opacity-100'
+                          : 'bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-500'
+                      } ${draggingId === mv.id ? 'opacity-40' : ''}`}>
                       <span className="truncate text-[11px] text-gray-700 dark:text-gray-300 leading-tight block">{mv.name}</span>
                       {isNeutralSettlement(mv, perspective) ? (
                         <span className="text-[11px] font-mono text-gray-400 dark:text-gray-500 inline-flex items-center gap-0.5">
@@ -682,7 +723,7 @@ function KanbanView({ allTypes, quick = NO_QUICK }: { allTypes: MovementType[]; 
           .map(t => ({ ...t, movements: mvsByType[t.id] ?? [] }))
           .filter(t => t.movements.length > 0)
           .sort((a, b) => a.name.localeCompare(b.name, 'es'))
-        const total = types.reduce((s, t) => s + t.movements.reduce((ss, mv) => ss + mv.dinero, 0), 0)
+        const total = types.reduce((s, t) => s + sumNoDrafts(t.movements), 0)
         return { ...g, types, total }
       })
       .filter(g => g.types.length > 0)
@@ -789,7 +830,7 @@ function KanbanView({ allTypes, quick = NO_QUICK }: { allTypes: MovementType[]; 
                       <div className="border-t border-gray-100 dark:border-gray-800 divide-y divide-gray-50 dark:divide-gray-800/60">
                         {group.types.map(type => {
                           const typeOpen = expandedTypes.has(type.id)
-                          const typeTotal = type.movements.reduce((s, mv) => s + mv.dinero, 0)
+                          const typeTotal = sumNoDrafts(type.movements)
                           return (
                             <div key={type.id}>
                               {/* Type header */}
@@ -840,7 +881,7 @@ function KanbanView({ allTypes, quick = NO_QUICK }: { allTypes: MovementType[]; 
           : (
             <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(22rem, 100%), 1fr))' }}>
               {columns.map(col => {
-                const total = col.movements.reduce((s, mv) => s + mv.dinero, 0)
+                const total = sumNoDrafts(col.movements)
                 return (
                   <div key={col.typeId ?? '__none__'} className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
                     <div className="flex items-center justify-between px-4 py-2.5" style={{ borderLeft: `4px solid ${col.color}` }}>
@@ -920,6 +961,7 @@ export default function Movements() {
   })
   const [showForm, setShowForm] = useState(false)
   const [selectedMv, setSelectedMv] = useState<Movement | null>(null)
+  const confirmDraft = useConfirmDraft(setSelectedMv)
   const [ctxMenu, setCtxMenu] = useState<CtxMenu | null>(null)
   const [draft, setDraft] = useState<DraftRow | null>(null)
   const [visibleCols, setVisibleCols] = useState<Set<ColKey>>(() => loadSet('movements-cols', DEFAULT_VISIBLE))
@@ -946,7 +988,18 @@ export default function Movements() {
   const [showYearPicker, setShowYearPicker] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [quickSearch, setQuickSearch] = useState('')
-  const [quickStatus, setQuickStatus] = useState<QuickStatus>(NO_QUICK)
+  const [quickStatus, setQuickStatus] = useState<QuickStatus>(
+    () => searchParams.get('borradores') ? { ...NO_QUICK, draft: true } : NO_QUICK,
+  )
+  // Desde el aviso del móvil (caulky://open/movements?borradores=1), también con la página ya abierta
+  const draftsParam = searchParams.get('borradores')
+  const [lastDraftsParam, setLastDraftsParam] = useState(draftsParam)
+  if (draftsParam !== lastDraftsParam) {
+    setLastDraftsParam(draftsParam)
+    if (draftsParam) setQuickStatus({ ...NO_QUICK, draft: true })
+  }
+  // Ya se ven los borradores: fuera el aviso del móvil
+  useEffect(() => { ackDetected() }, [])
   const colPickerRef = useRef<HTMLDivElement>(null)
   const yearPickerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -1291,7 +1344,8 @@ export default function Movements() {
   )
   const quickCounts = useMemo(() => ({
     unpaid: baseFilteredMovements.filter(mv => !mv.paid).length,
-    noCount: baseFilteredMovements.filter(mv => mv.no_count).length,
+    noCount: baseFilteredMovements.filter(mv => mv.no_count && !mv.draft).length,
+    draft: baseFilteredMovements.filter(mv => mv.draft).length,
   }), [baseFilteredMovements])
 
   // Dates that have more than one movement in the current view (eligible for drag reorder)
@@ -1508,6 +1562,18 @@ export default function Movements() {
               <EyeOff className="w-3.5 h-3.5" strokeWidth={2} />
               <span className="tabular-nums">{quickCounts.noCount}</span>
             </button>
+            {/* Borradores (gastos detectados en el móvil): solo si hay alguno o el filtro está puesto */}
+            {(quickCounts.draft > 0 || quickStatus.draft) && (
+              <button onClick={() => setQuickStatus(q => ({ ...q, draft: !q.draft }))} title="Borradores detectados en el móvil"
+                className={`flex items-center gap-1 px-2 py-1.5 text-xs font-semibold border-l border-gray-200 dark:border-gray-700 transition-colors ${
+                  quickStatus.draft
+                    ? 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300'
+                    : 'text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40'
+                }`}>
+                <Smartphone className="w-3.5 h-3.5" strokeWidth={2} />
+                <span className="tabular-nums">{quickCounts.draft}</span>
+              </button>
+            )}
           </div>
 
           {/* Filtros */}
@@ -1849,7 +1915,14 @@ export default function Movements() {
                 return (
                   <>
                     <tr key={mv.id}
-                      className={`transition-colors group border-t border-gray-50 dark:border-gray-800 ${isEditing ? 'bg-blue-50/40 dark:bg-blue-950/20' : 'hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer'} ${rowDragOver === mv.id ? 'outline outline-2 -outline-offset-2 outline-blue-400' : ''}`}
+                      className={`transition-colors group border-t border-gray-50 dark:border-gray-800 ${mv.draft ? DRAFT_ROW + ' cursor-pointer' : isEditing ? 'bg-blue-50/40 dark:bg-blue-950/20' : 'hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer'} ${rowDragOver === mv.id ? 'outline outline-2 -outline-offset-2 outline-blue-400' : ''}`}
+                      title={mv.draft ? 'Borrador detectado en el móvil: clic para confirmarlo y editarlo' : undefined}
+                      onClickCapture={e => {
+                        // Borrador: cualquier clic lo confirma y lo abre (salvo «Descartar»)
+                        if (!mv.draft || (e.target as HTMLElement).closest('[data-draft-discard]')) return
+                        e.stopPropagation()
+                        confirmDraft(mv)
+                      }}
                       onClick={() => { if (!isEditing) setDraft(toDraft(mv)) }}
                       onContextMenu={e => { e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY, mv }) }}
                       onDragOver={e => {
@@ -1905,6 +1978,18 @@ export default function Movements() {
                               onClick={e => { e.stopPropagation(); setSelectedMv(mv) }}>
                               <span className="flex items-center gap-1.5 min-w-0">
                                 <span className="truncate">{mv.name}</span>
+                                {mv.draft && (
+                                  <span className="inline-flex items-center gap-0.5 shrink-0 px-1.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-300">
+                                    <Smartphone className="w-3 h-3" /> Borrador
+                                  </span>
+                                )}
+                                {mv.draft && (
+                                  <button data-draft-discard title="Descartar el borrador"
+                                    onClick={e => { e.stopPropagation(); deleteMut.mutate(mv.id) }}
+                                    className="shrink-0 p-0.5 rounded text-violet-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40">
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                                 {mv.is_shared && (() => {
                                   const label = mv.my_share != null
                                     ? `${mv.my_share.toFixed(2)}€ tuyo`

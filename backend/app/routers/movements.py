@@ -98,6 +98,7 @@ def _mv_snap(mv: Movement) -> dict:
         "movement_type_id": mv.movement_type_id,
         "paid": mv.paid,
         "no_count": mv.no_count,
+        "draft": mv.draft,
         "notes": mv.notes,
         "account_id": mv.account_id,
         "is_transfer": mv.is_transfer,
@@ -218,6 +219,10 @@ async def update_movement(movement_id: int, body: MovementUpdate, db: AsyncSessi
     await ensure_owned(db, user.id, changes)
     before = _mv_snap(mv)
     old_money, old_type = float(mv.money), mv.movement_type_id
+    # Un borrador solo se confirma (nunca se vuelve a poner): al confirmarlo empieza a contar
+    if changes.pop("draft", None) is False and mv.draft:
+        mv.draft = False
+        changes.setdefault("no_count", False)
     for k, v in changes.items():
         setattr(mv, k, v)
     if splits is not None:
@@ -238,7 +243,7 @@ async def update_movement(movement_id: int, body: MovementUpdate, db: AsyncSessi
     before_snap = {k: before[k] for k in keys}
     after_snap = {k: after[k] for k in keys}
     await write_log(user.id, "movement", mv.id, "update",
-                   f"Movimiento editado: {mv.name}",
+                   f"Borrador confirmado: {mv.name}" if before["draft"] and not mv.draft else f"Movimiento editado: {mv.name}",
                    before=before_snap, after=after_snap)
     await db.commit()
     result = await db.execute(
