@@ -58,6 +58,8 @@ class MovementCreate(MovementBase):
     splits: Optional[list[MovementSplitIn]] = None
     # Reparto entre huchas (solo tipos vinculados a una cuenta «sin repartir»)
     huchas: Optional[list[MovementHuchaIn]] = None
+    # Etiquetas (ids de /tags)
+    tag_ids: Optional[list[int]] = None
 
 
 class MovementUpdate(BaseModel):
@@ -82,6 +84,8 @@ class MovementUpdate(BaseModel):
     splits: Optional[list[MovementSplitIn]] = None
     # None = sin cambios; [] = todo a «sin repartir»
     huchas: Optional[list[MovementHuchaIn]] = None
+    # None = sin cambios; [] = quitar todas
+    tag_ids: Optional[list[int]] = None
 
 
 class MovementRead(MovementBase):
@@ -94,6 +98,7 @@ class MovementRead(MovementBase):
     files: list[MovementFileRead] = []
     splits: list[MovementSplitRead] = []
     huchas: list[MovementHuchaRead] = []
+    tag_ids: list[int] = []
     from_account_id: Optional[int] = None
     credit_cycle_end: Optional[_Date] = None
     credit_cycle_start: Optional[_Date] = None

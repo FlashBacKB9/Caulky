@@ -21,6 +21,7 @@ from app.models.movement_file import MovementFile
 from app.models.movement_split import MovementSplit
 from app.models.movement_hucha import MovementHucha
 from app.models.hucha_move import HuchaMove
+from app.models.tag import MovementTag, Tag
 from app.models.movement_type import MovementType
 from app.models.real_account import RealAccount, real_account_accounts
 from app.models.template import MovementTemplate as TemplateModel
@@ -36,7 +37,7 @@ _is_sqlite = settings.DATABASE_URL.startswith("sqlite")
 def _clean(obj) -> dict[str, Any]:
     result = {}
     for k, v in obj.__dict__.items():
-        if k.startswith("_") or k in ("splits", "huchas"):
+        if k.startswith("_") or k in ("splits", "huchas", "tag_links"):
             continue
         if isinstance(v, datetime.datetime):
             result[k] = v.isoformat()
@@ -117,6 +118,7 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
     prefs = (await db.execute(select(UserPreference).where(UserPreference.user_id == uid))).scalars().all()
     real_accs = (await db.execute(select(RealAccount).where(RealAccount.user_id == uid).order_by(RealAccount.id))).scalars().all()
     hucha_moves = (await db.execute(select(HuchaMove).where(HuchaMove.user_id == uid).order_by(HuchaMove.id))).scalars().all()
+    tags = (await db.execute(select(Tag).where(Tag.user_id == uid).order_by(Tag.id))).scalars().all()
 
     return {
         "version": "2",
@@ -127,7 +129,8 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
             "types":                [_clean(t) for t in types],
             "movements": [
                 {**_clean(m), "splits": [{"movement_type_id": s.movement_type_id, "money": float(s.money)} for s in m.splits],
-                 "huchas": [{"account_id": h.account_id, "money": float(h.money)} for h in m.huchas]}
+                 "huchas": [{"account_id": h.account_id, "money": float(h.money)} for h in m.huchas],
+                 "tags": [link.tag_id for link in m.tag_links]}
                 for m in movements
             ],
             "investment_funds":     [_clean(f) for f in inv_funds],
@@ -144,6 +147,8 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
                  "money": float(h.money), "note": h.note}
                 for h in hucha_moves
             ],
+            # Las etiquetas van con los movimientos (se restauran con ellos)
+            "tags": [{"id": t.id, "name": t.name, "color": t.color} for t in tags],
         },
     }
 
@@ -186,7 +191,10 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
                 await db.execute(sa_delete(MovementFile).where(MovementFile.movement_id.in_(mv_ids2)))
                 await db.execute(sa_delete(MovementSplit).where(MovementSplit.movement_id.in_(mv_ids2)))
                 await db.execute(sa_delete(MovementHucha).where(MovementHucha.movement_id.in_(mv_ids2)))
+                await db.execute(sa_delete(MovementTag).where(MovementTag.movement_id.in_(mv_ids2)))
             await db.execute(sa_delete(Movement).where(Movement.user_id == uid))
+        if rm:
+            await db.execute(sa_delete(Tag).where(Tag.user_id == uid))
         if rt or ra or rg:
             await db.execute(sa_delete(MovementType).where(MovementType.user_id == uid))
         if ra or rg:
@@ -274,8 +282,15 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
             type_id_map = {oid: obj.id for oid, obj in pending}
 
         if rm:
+            # Copias anteriores no traen etiquetas: entonces no queda ninguna
+            tag_id_map: dict[int, int] = {}
+            for t in payload.db.get("tags") or []:
+                tag = Tag(name=str(t["name"])[:80], color=t.get("color"), user_id=uid)
+                db.add(tag)
+                await db.flush()
+                tag_id_map[t["id"]] = tag.id
             pending = []
-            _mv_skip = {"user_id", "files", "id", "splits", "huchas"}
+            _mv_skip = {"user_id", "files", "id", "splits", "huchas", "tags", "tag_links"}
             for m in payload.db.get("movements", []):
                 d = {k: v for k, v in m.items() if k not in _mv_skip}
                 split_types = [await remap(MovementType, type_id_map, s["movement_type_id"]) for s in m.get("splits") or []]
@@ -288,6 +303,10 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
                     hid = await remap(Account, account_id_map, h["account_id"])
                     if hid is not None:
                         d["huchas"].append(MovementHucha(account_id=hid, money=h["money"]))
+                d["tag_links"] = [
+                    MovementTag(tag_id=tag_id_map[tid])
+                    for tid in dict.fromkeys(m.get("tags") or []) if tid in tag_id_map
+                ]
                 d["date"]      = _parse_date(d.get("date"))
                 d["bank_date"] = _parse_date(d.get("bank_date"))
                 for k in ("credit_cycle_end", "credit_cycle_start"):
@@ -412,6 +431,8 @@ async def reset_system(db: AsyncSession = Depends(get_db), user: User = Depends(
         await db.execute(sa_delete(MovementFile).where(MovementFile.movement_id.in_(mv_ids)))
         await db.execute(sa_delete(MovementSplit).where(MovementSplit.movement_id.in_(mv_ids)))
         await db.execute(sa_delete(MovementHucha).where(MovementHucha.movement_id.in_(mv_ids)))
+        await db.execute(sa_delete(MovementTag).where(MovementTag.movement_id.in_(mv_ids)))
+    await db.execute(sa_delete(Tag).where(Tag.user_id == uid))
     await db.execute(sa_delete(InvestmentFund).where(InvestmentFund.user_id == uid))
     await db.execute(sa_delete(Movement).where(Movement.user_id == uid))
     await db.execute(sa_delete(MovementType).where(MovementType.user_id == uid))

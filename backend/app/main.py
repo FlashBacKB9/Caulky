@@ -4,7 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
-from app.routers import income_expense_groups, movement_types, movements, stats, files, accounts, import_excel, backup, investments, admin, templates, preferences, audit_log, tickets, real_accounts, demo, api_keys, db_backups, detected
+from app.routers import income_expense_groups, movement_types, movements, stats, files, accounts, import_excel, backup, investments, admin, templates, preferences, audit_log, tickets, real_accounts, demo, api_keys, db_backups, detected, tags
 from app.auth.setup import fastapi_users, auth_backend
 from app.auth.schemas import UserRead, UserCreate, UserUpdate
 from app.config import settings
@@ -133,6 +133,7 @@ app.include_router(demo.router, prefix="/api")
 app.include_router(api_keys.router, prefix="/api")
 app.include_router(db_backups.router, prefix="/api")
 app.include_router(detected.router, prefix="/api")
+app.include_router(tags.router, prefix="/api")
 
 
 @app.get("/health")

@@ -7,6 +7,7 @@ import SplitCategoryModal, { SplitSummary } from './SplitCategoryModal'
 import { MULTI_TYPE, mainSplitType } from '../utils/splits'
 import { type MovementType } from '../api/movementTypes'
 import FileUpload from './FileUpload'
+import TagPicker from './TagPicker'
 import { X, Trash2, Copy, ArrowLeft, CreditCard, ChevronRight } from 'lucide-react'
 import { useSharedMovements } from '../hooks/useSharedMovements'
 import { t } from '../utils/i18n'
@@ -80,6 +81,7 @@ export function duplicatePayload(mv: Movement) {
     huchas: mv.huchas?.length ? mv.huchas : undefined,
     account_id: mv.account_id, is_transfer: mv.is_transfer,
     from_account_id: mv.from_account_id, paid: mv.paid, no_count: mv.no_count, notes: mv.notes,
+    tag_ids: mv.tag_ids?.length ? mv.tag_ids : undefined,
   }
 }
 
@@ -183,6 +185,10 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
       ? [{ movement_type_id: parseInt(draft.movement_type_id), money: Math.abs(parseFloat(draft.money)) }]
       : []
 
+  // Etiquetas: solo se envían si han cambiado
+  const [tagIds, setTagIds] = useState<number[]>(movement.tag_ids ?? [])
+  const tagsDirty = tagIds.join(',') !== (movement.tag_ids ?? []).join(',')
+
   const selType = isSplit ? undefined : types.find(t => String(t.id) === draft.movement_type_id)
 
   // Reparto entre huchas: el guardado se respeta; con un tipo nuevo que reparte, sigue la regla
@@ -205,6 +211,7 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
     qc.invalidateQueries({ queryKey: ['accounts-summary'], refetchType: 'all' })
     qc.invalidateQueries({ queryKey: ['credit-link'] })
     qc.invalidateQueries({ queryKey: ['credit-cycles'] })
+    qc.invalidateQueries({ queryKey: ['tags'] })
   }
 
   const updateMut = useMutation({
@@ -437,6 +444,12 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
             </div>
           )}
 
+          {/* Etiquetas */}
+          <div>
+            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Etiquetas</label>
+            <TagPicker value={tagIds} onChange={setTagIds} inputClassName={IN} />
+          </div>
+
           {/* Notas */}
           <div>
             <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('common.notes')}</label>
@@ -506,6 +519,7 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
             <button onClick={() => updateMut.mutate({
                 ...draftPayload(draft, movement),
                 ...(splitsDirty ? { splits: draft.is_transfer ? [] : splits } : {}),
+                ...(tagsDirty ? { tag_ids: tagIds } : {}),
                 ...(!draft.is_transfer && !isSplit && poolForType(draft.movement_type_id, types, accounts) ? { huchas } : {}),
               })} disabled={updateMut.isPending || (!draft.is_transfer && !isSplit && !huchasOk)}
               className="px-4 py-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-lg hover:bg-gray-700 dark:hover:bg-gray-100 transition-colors disabled:opacity-50">

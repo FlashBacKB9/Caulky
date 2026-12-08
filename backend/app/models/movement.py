@@ -57,3 +57,8 @@ class Movement(Base):
         back_populates="movement", cascade="all, delete-orphan", lazy="selectin",
         order_by="MovementHucha.id",
     )
+    # Etiquetas libres («Seguro coche», «Cumple David 2026»…)
+    tag_links: Mapped[list["MovementTag"]] = relationship(
+        back_populates="movement", cascade="all, delete-orphan", lazy="selectin",
+        order_by="MovementTag.id",
+    )

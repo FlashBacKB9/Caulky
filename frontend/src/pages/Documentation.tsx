@@ -194,11 +194,21 @@ Diferencia con las recurrencias de plantillas: "Crear varios" es un proceso punt
 
 1. Activar checkboxes de las filas a editar. El checkbox del encabezado selecciona todos los visibles
 2. Barra de acciones → "Modificar campo"
-3. Elegir el campo: Nombre, Importe, Tipo, Cuenta, Fecha, Fecha banco, Pagado, No contar, Notas
+3. Elegir el campo: Nombre, Importe, Tipo, Cuenta, Fecha, Fecha banco, Pagado, No contar, Notas, Poner etiqueta, Quitar etiqueta
 4. Introducir el nuevo valor y "Aplicar"
 
 Ejemplo: marcar como pagados todos los movimientos de enero:
 → Filtrar enero → checkbox encabezado → Modificar campo → Pagado → Sí → Aplicar
+
+### 3.4b Etiquetas
+
+Las etiquetas agrupan movimientos de cualquier tipo y cuenta para seguir algo concreto: «Seguro coche», «Cumple David 2026», «Viaje Roma»… Un movimiento puede llevar varias.
+
+- **Poner**: en el campo «Etiquetas» al crear o editar un movimiento. Escribe y elige una de la lista, o pulsa Intro para crearla si no existe. Para varios a la vez: selecciónalos en la tabla → Modificar campo → «Poner etiqueta» (o «Quitar etiqueta»).
+- **Ver**: salen junto al nombre; al pulsar una, la tabla se filtra por ella. El filtro avanzado tiene el campo «Etiqueta» (también en Gráficos) y se puede guardar como favorito.
+- **Agrupar**: el botón de la etiqueta (entre ordenar y los filtros rápidos) muestra una tarjeta por etiqueta, de la más reciente a la más antigua, con lo gastado, lo recaudado, lo pendiente de cobrar (los movimientos sin pagar o sin contar, p. ej. Bizum que aún no han llegado, con su nombre), lo que te cuesta ahora y si se cierra todo, y los gastos e ingresos en dos columnas. Desde su menú (⋯) se cambia el nombre o el color, se ve en la tabla o se elimina (los movimientos se quedan).
+
+Ejemplo: un regalo a medias. Apunta la compra y un Bizum en negativo por cada persona con la etiqueta «Cumple David 2026»; los que aún no han pagado, como «Sin pagar» y «No contar». La tarjeta dice cuánto llevas recaudado y quién falta.
 
 ### 3.5 Marcar un gasto como compartido
 
@@ -318,6 +328,10 @@ Para cambiar el importe sin perder historial: abrir presupuesto → "Nueva versi
 ### Vista Kanban
 - Movimientos agrupados por tipo de movimiento con totales
 - Grupos expandibles y contraíbles
+
+### Vista por etiquetas
+- Botón de la etiqueta, junto al de ordenar: una tarjeta por etiqueta con su balance (ver 3.4b)
+- La búsqueda por nombre filtra las etiquetas
 
 ---
 

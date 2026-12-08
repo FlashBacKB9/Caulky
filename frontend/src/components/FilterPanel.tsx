@@ -5,10 +5,12 @@ import type { Group } from '../api/groups'
 import type { Movement } from '../api/movements'
 import { t } from '../utils/i18n'
 import { movementTypeIds } from '../utils/splits'
+import { useQuery } from '@tanstack/react-query'
+import { getTags, tagColor } from '../api/tags'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type FilterField = 'name' | 'notes' | 'amount' | 'date' | 'bank_date' | 'group' | 'type' | 'paid' | 'no_count'
+export type FilterField = 'name' | 'notes' | 'amount' | 'date' | 'bank_date' | 'group' | 'type' | 'tag' | 'paid' | 'no_count'
 export type FilterOp = 'contains' | 'not_contains' | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'not_in' | 'empty' | 'set'
 
 export interface FilterCondition {
@@ -30,7 +32,7 @@ export const EMPTY_FILTER: AdvancedFilter = { combinator: 'and', conditions: [] 
 
 function isConditionActive(c: FilterCondition): boolean {
   if (c.op === 'empty' || c.op === 'set') return true
-  if (c.field === 'group' || c.field === 'type') return c.values.length > 0
+  if (c.field === 'group' || c.field === 'type' || c.field === 'tag') return c.values.length > 0
   return c.value.trim() !== ''
 }
 
@@ -95,6 +97,14 @@ function matchCond(
       if (c.op === 'not_in') return !ids.some(id => c.values.includes(id))
       return true
     }
+    case 'tag': {
+      const ids = (m.tag_ids ?? []).map(String)
+      if (c.op === 'empty')  return ids.length === 0
+      if (c.op === 'set')    return ids.length > 0
+      if (c.op === 'in')     return ids.some(id => c.values.includes(id))
+      if (c.op === 'not_in') return !ids.some(id => c.values.includes(id))
+      return true
+    }
     case 'paid':
       if (c.op === 'eq')  return m.paid === (c.value === 'true')
       if (c.op === 'neq') return m.paid !== (c.value === 'true')
@@ -130,6 +140,7 @@ const FIELDS: { value: FilterField; label: string }[] = [
   { value: 'bank_date', label: t('filter.fieldBankDate') },
   { value: 'group',     label: t('filter.fieldGroup') },
   { value: 'type',      label: t('filter.fieldType') },
+  { value: 'tag',       label: 'Etiqueta' },
   { value: 'paid',      label: t('filter.fieldPaid') },
   { value: 'no_count',  label: t('filter.fieldNoCount') },
 ]
@@ -142,13 +153,14 @@ const OPS: Record<FilterField, { value: FilterOp; label: string }[]> = {
   bank_date: [{ value: 'gte', label: t('filter.opFrom') }, { value: 'lte', label: t('filter.opTo') }, { value: 'eq', label: t('filter.opExactly') }, { value: 'empty', label: t('filter.opEmpty') }, { value: 'set', label: t('filter.opWithValue') }],
   group:     [{ value: 'in', label: t('filter.opIsOneOf') }, { value: 'not_in', label: t('filter.opIsNoneOf') }, { value: 'empty', label: t('filter.opNoType') }, { value: 'set', label: t('filter.opWithType') }],
   type:      [{ value: 'in', label: t('filter.opIsOneOf') }, { value: 'not_in', label: t('filter.opIsNoneOf') }, { value: 'empty', label: t('filter.opNoSubtype') }, { value: 'set', label: t('filter.opWithSubtype') }],
+  tag:       [{ value: 'in', label: t('filter.opIsOneOf') }, { value: 'not_in', label: t('filter.opIsNoneOf') }, { value: 'empty', label: 'sin etiqueta' }, { value: 'set', label: 'con alguna etiqueta' }],
   paid:      [{ value: 'eq', label: t('filter.opIs') }, { value: 'neq', label: t('filter.opIsNot') }],
   no_count:  [{ value: 'eq', label: t('filter.opIs') }, { value: 'neq', label: t('filter.opIsNot') }],
 }
 
 const DEFAULT_OP: Record<FilterField, FilterOp> = {
   name: 'contains', notes: 'contains', amount: 'gt', date: 'gte',
-  bank_date: 'gte', group: 'in', type: 'in', paid: 'eq', no_count: 'eq',
+  bank_date: 'gte', group: 'in', type: 'in', tag: 'in', paid: 'eq', no_count: 'eq',
 }
 
 function newCondition(): FilterCondition {
@@ -286,6 +298,54 @@ function TypeMultiSelect({ types, selected, onChange }: {
   )
 }
 
+// ── TagMultiSelect ────────────────────────────────────────────────────────────
+
+function TagMultiSelect({ selected, onChange }: {
+  selected: string[]
+  onChange: (v: string[]) => void
+}) {
+  const { data: tags = [] } = useQuery({ queryKey: ['tags'], queryFn: getTags, staleTime: 60_000 })
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [])
+
+  const toggle = (id: string) =>
+    onChange(selected.includes(id) ? selected.filter(v => v !== id) : [...selected, id])
+  const label = selected.length === 1
+    ? (tags.find(tg => String(tg.id) === selected[0])?.name ?? '1 etiqueta')
+    : `${selected.length} etiquetas`
+
+  return (
+    <div className="relative" ref={ref}>
+      <MultiSelectDropdown open={open} trigger={
+        <button type="button" onClick={() => setOpen(v => !v)} className={SEL + ' flex items-center gap-2 min-w-[160px]'}>
+          <span className="flex-1 text-left truncate">
+            {selected.length === 0 ? t('filter.selectPlaceholder') : label}
+          </span>
+          <ChevronDown className="w-3 h-3 shrink-0 text-gray-400" />
+        </button>
+      }>
+        {tags.length === 0 && <p className="px-3 py-2 text-sm text-gray-400">Aún no hay etiquetas</p>}
+        {tags.map(tg => {
+          const isSelected = selected.includes(String(tg.id))
+          return (
+            <div key={tg.id} onClick={() => toggle(String(tg.id))}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-colors ${isSelected ? 'bg-gray-100 dark:bg-gray-700' : 'hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tagColor(tg) }} />
+              <span className={`text-sm ${isSelected ? 'text-gray-900 dark:text-white font-medium' : 'text-gray-800 dark:text-gray-100'}`}>{tg.name}</span>
+            </div>
+          )
+        })}
+      </MultiSelectDropdown>
+    </div>
+  )
+}
+
 // ── ConditionRow ──────────────────────────────────────────────────────────────
 
 function ConditionRow({ cond, types, groups, onChange, onRemove }: {
@@ -319,6 +379,8 @@ function ConditionRow({ cond, types, groups, onChange, onRemove }: {
         return <GroupMultiSelect groups={groups} selected={cond.values} onChange={values => onChange({ ...cond, values })} />
       case 'type':
         return <TypeMultiSelect types={types} selected={cond.values} onChange={values => onChange({ ...cond, values })} />
+      case 'tag':
+        return <TagMultiSelect selected={cond.values} onChange={values => onChange({ ...cond, values })} />
       case 'paid':
       case 'no_count':
         return (

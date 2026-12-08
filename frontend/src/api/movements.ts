@@ -51,6 +51,8 @@ export interface Movement {
   draft?: boolean
   /** Reparto entre huchas (tipos vinculados a una cuenta «sin repartir»). Lo que falta queda sin repartir. */
   huchas?: MovementHucha[]
+  /** Etiquetas (ids de /tags). */
+  tag_ids?: number[]
 }
 
 export const getMovements = (params?: { year?: number; month?: number; unassigned?: boolean }) =>
