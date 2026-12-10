@@ -43,7 +43,7 @@ public class ExpenseListenerService extends NotificationListenerService {
     static final String ING = "www.ingdirect.nativeframe";
     private static final String CHANNEL = "detectados";
     /** Algo que parezca un importe: 12,50 · 1.234,56 */
-    private static final Pattern AMOUNT = Pattern.compile("\\d,\\d{2}\\b");
+    private static final Pattern AMOUNT = Pattern.compile("\\d[.,]\\d{2}\\b"); // «12,50 €» y «22.00 EUR» (Bizum de ING)
     /** Un solo aviso de Caulky con todos los borradores nuevos: así Android no los agrupa */
     static final int NOTIF_ID = 73010;
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor();

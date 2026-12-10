@@ -160,3 +160,45 @@ async def test_draft_does_not_count_until_confirmed(db, user):
     assert read.draft is False and read.no_count is False
     balances = await _compute_balances(db, user.id)
     assert balances[card.id] == -12.5
+
+
+# ── Bizum de ING ──────────────────────────────────────────────────────────────
+
+BIZUM_IN = "¡Enhorabuena! 🍾 Has recibido un Bizum de 22.00 EUR de Ana P.L. por Cumple Luis."
+
+
+def test_parse_bizum_received_and_sent():
+    p = parse_notification(ING_PKG, "x", "Bizum recibido", BIZUM_IN)
+    assert (p.source, p.merchant, p.amount, p.income, p.detail, p.via) == (
+        "ing-bizum", "Cumple Luis", 22.0, True, "Bizum de Ana P.L.", "bank")
+    p = parse_notification(ING_PKG, "x", "Bizum enviado", "Has enviado un Bizum de 1.250,00 EUR a Ana P.")
+    assert (p.merchant, p.amount, p.income) == ("Bizum a Ana P", 1250.0, False)
+    assert parse_amount("22.00") == 22.0 and parse_amount("1.218,00") == 1218.0
+
+
+@pytest.mark.asyncio
+async def test_bizum_received_is_income_draft(db, user):
+    main, _, _ = await _setup(db, user)
+    gi = IncomeExpenseGroup(name="Ingreso", color="#000", user_id=user.id)
+    db.add(gi)
+    await db.flush()
+    other = MovementType(name="Nómina", category="Trabajo", income_expense_group_id=gi.id, user_id=user.id)
+    bizum = MovementType(name="Bizums", category="Otros", income_expense_group_id=gi.id, user_id=user.id)
+    db.add_all([other, bizum])
+    await db.flush()
+
+    status, mv = await create_draft(db, user.id, "b1", ING_PKG, "x", "Bizum recibido", BIZUM_IN, DAY)
+    assert status == "draft"
+    assert (mv.name, float(mv.money), mv.account_id, mv.movement_type_id) == ("Cumple Luis", 22.0, main.id, bizum.id)
+    assert "Bizum de Ana P.L." in mv.notes and mv.draft and mv.no_count
+
+
+@pytest.mark.asyncio
+async def test_wallet_card_nickname_without_digits(db, user):
+    main, _, _ = await _setup(db, user)
+    main.name = "De Uso"
+    await db.flush()
+    p = parse_notification(WALLET_PKG, WALLET_CH, "BAR CENTRO", "8,40 € con Uso")
+    assert (p.merchant, p.amount, p.last4, p.card_label) == ("Bar Centro", 8.4, "", "Uso")
+    status, mv = await _wallet(db, user, title="BAR CENTRO", text="8,40 € con Uso")
+    assert status == "draft" and mv.account_id == main.id and "tarjeta «Uso»" in mv.notes
