@@ -218,21 +218,156 @@ async def find_duplicate(db: AsyncSession, user_id: uuid.UUID, amount: float, da
     return next((m for m in rows if abs(abs(float(m.money)) - amount) < 0.005), None)
 
 
+APP_LABELS = {WALLET_PKG: "Google Wallet", ING_PKG: "ING"}
+
+
+def app_label(app: str) -> str:
+    return APP_LABELS.get(app, app)
+
+
+async def _save_draft(db: AsyncSession, user_id: uuid.UUID, ref: str, name: str, amount: float, day: date,
+                      account_id: int | None, type_id: int | None, notes: list[str], income: bool = False) -> Movement:
+    """Movimiento en borrador: no cuenta en nada hasta que se confirma."""
+    # La cuenta principal va sin cuenta (como el resto de Caulky)
+    if account_id is not None:
+        acc = await db.get(Account, account_id)
+        if acc is not None and acc.is_main:
+            account_id = None
+    dup = await find_duplicate(db, user_id, amount, day)
+    if dup:
+        notes = notes + [f"¿ya apuntado? «{dup.name}» del {dup.date.strftime('%d/%m')} por el mismo importe"]
+    mv = Movement(
+        name=name, money=amount, date=day, bank_date=day,
+        movement_type_id=type_id, account_id=account_id,
+        paid=True, no_count=True, draft=True, source_ref=ref,
+        notes=" · ".join(notes), user_id=user_id, splits=[], huchas=[],
+    )
+    await apply_card_bank_date(db, mv)
+    db.add(mv)
+    await db.flush()
+    await write_log(user_id, "movement", mv.id, "create",
+                    f"Borrador de {'ingreso' if income else 'gasto'} detectado: {mv.name} {amount:.2f}€ ({day})")
+    return mv
+
+
+# ── reglas aprendidas ─────────────────────────────────────────────────────────
+
+ANY_AMOUNT = r"\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2}"
+_ANY_AMOUNT_RE = re.compile(ANY_AMOUNT)
+
+
+def notice_text(title: str, text: str) -> str:
+    """Lo que leen las reglas: título y texto, en dos líneas."""
+    return f"{(title or '').strip()}\n{(text or '').replace(' ', ' ').strip()}"
+
+
+def guess_amount(title: str, text: str) -> float | None:
+    """El primer importe que aparece (primero en el texto, luego en el título)."""
+    for s in (text, title):
+        m = _ANY_AMOUNT_RE.search(s or "")
+        if m:
+            return parse_amount(m.group(0))
+    return None
+
+
+def _literal(s: str) -> str:
+    """Texto fijo del aviso → regex: los números y los espacios pueden cambiar."""
+    parts = [re.sub(r"\d+", r"\\d+", re.escape(w)) for w in re.split(r"\s+", s)]
+    return r"\s+".join(parts)
+
+
+def build_pattern(pieces: list[tuple[str, str]]) -> str:
+    """
+    Regex de un aviso marcado a mano. `pieces` son trozos seguidos del aviso con lo que son:
+    'text' (fijo), 'amount' (el importe), 'name' (el nombre del movimiento) o 'any' (cambia).
+    """
+    kinds = [k for _, k in pieces]
+    if kinds.count("amount") != 1:
+        raise ValueError("Marca el importe (una vez)")
+    if kinds.count("name") > 1:
+        raise ValueError("Marca el nombre una sola vez")
+    out = []
+    for txt, kind in pieces:
+        if kind == "text":
+            out.append(_literal(txt) if txt.strip() else (r"\s*" if txt else ""))
+        elif kind == "amount":
+            out.append(rf"(?P<amount>{ANY_AMOUNT})")
+        elif kind == "name":
+            out.append(r"(?P<name>.+?)")
+        elif kind == "any":
+            out.append(r".+?")
+        else:
+            raise ValueError(f"Trozo desconocido: {kind}")
+    # Lo que rodea a un hueco puede llevar más o menos espacio
+    return "^" + "".join(out) + "$"
+
+
+def match_rule(rule_pattern: str, title: str, text: str) -> tuple[str | None, float] | None:
+    try:
+        m = re.match(rule_pattern, notice_text(title, text), re.S | re.I)
+    except re.error:
+        return None
+    if not m:
+        return None
+    name = m.groupdict().get("name")
+    return (clean_merchant(name) if name and name.strip() else None), parse_amount(m.group("amount"))
+
+
+async def apply_rules(db: AsyncSession, user_id: uuid.UUID, app: str, title: str, text: str):
+    """(regla, nombre, importe) de la primera regla del usuario que lee el aviso, o None."""
+    from app.models.detected import DetectionRule
+    rules = (await db.execute(
+        select(DetectionRule).where(DetectionRule.user_id == user_id, DetectionRule.app == app)
+        .order_by(DetectionRule.id.desc())
+    )).scalars().all()
+    for r in rules:
+        got = match_rule(r.pattern, title, text)
+        if got:
+            name, amount = got
+            return r, (name or r.name or title or "Movimiento"), amount
+    return None
+
+
+async def draft_from_rule(db: AsyncSession, user_id: uuid.UUID, ref: str, app: str, rule, name: str,
+                          amount: float, day: date) -> Movement:
+    # El tipo de la última vez con ese nombre (cambia con el comercio); si no hay, el de la regla
+    type_id = await suggest_type(db, user_id, name) or rule.movement_type_id
+    notes = [f"Detectado en un aviso de {app_label(app)} con una regla tuya"]
+    return await _save_draft(db, user_id, ref, name, amount, day, rule.account_id, type_id, notes)
+
+
+# ── entrada ───────────────────────────────────────────────────────────────────
+
 async def create_draft(db: AsyncSession, user_id: uuid.UUID, ref: str, app: str, channel: str,
-                       title: str, text: str, day: date) -> tuple[str, Movement | None]:
+                       title: str, text: str, day: date):
     """
     Crea el borrador de una notificación. Devuelve ('draft', mov), ('exists', mov) si ya se
-    mandó antes o ('ignored', None) si no es un aviso de pago conocido.
+    mandó antes, o ('unknown', aviso) si no se sabe leer: se guarda para que el usuario diga qué es.
     """
+    from app.models.detected import DetectedNotice
+
     existing = (await db.execute(
         select(Movement).where(Movement.user_id == user_id, Movement.source_ref == ref)
     )).scalars().first()
     if existing:
         return "exists", existing
+    notice = (await db.execute(
+        select(DetectedNotice).where(DetectedNotice.user_id == user_id, DetectedNotice.ref == ref)
+    )).scalars().first()
+    if notice:
+        return "unknown", notice
 
     p = parse_notification(app, channel, title, text)
     if p is None:
-        return "ignored", None
+        got = await apply_rules(db, user_id, app, title, text)
+        if got:
+            rule, name, amount = got
+            return "draft", await draft_from_rule(db, user_id, ref, app, rule, name, amount, day)
+        notice = DetectedNotice(ref=ref, app=app, channel=channel or "", title=title or "", text=text or "",
+                                day=day, amount=guess_amount(title, text), user_id=user_id)
+        db.add(notice)
+        await db.flush()
+        return "unknown", notice
 
     account_id, sure = await resolve_account(db, user_id, p)
     type_id = await suggest_type(db, user_id, p.merchant)
@@ -240,9 +375,8 @@ async def create_draft(db: AsyncSession, user_id: uuid.UUID, ref: str, app: str,
         type_id = await suggest_type(db, user_id, p.detail)
     if p.income:
         type_id = await income_type(db, user_id, type_id)
-    dup = await find_duplicate(db, user_id, p.amount, day)
 
-    notes = ["Detectado en un aviso de " + ("Google Wallet" if p.source == "wallet" else "ING")]
+    notes = ["Detectado en un aviso de " + app_label(app)]
     if p.via == "card":
         notes.append(f"{p.card_label or 'Tarjeta'} ••{p.last4}" if p.last4 else f"tarjeta «{p.card_label}»")
     elif p.via == "account":
@@ -255,18 +389,6 @@ async def create_draft(db: AsyncSession, user_id: uuid.UUID, ref: str, app: str,
         notes.append("sin cuenta: elígela al confirmarlo")
     elif not sure and p.via == "card" and p.last4:
         notes.append(f"cuenta deducida: guarda ••{p.last4} en la cuenta para que sea segura")
-    if dup:
-        notes.append(f"¿ya apuntado? «{dup.name}» del {dup.date.strftime('%d/%m')} por el mismo importe")
 
-    mv = Movement(
-        name=p.merchant, money=p.amount, date=day, bank_date=day,
-        movement_type_id=type_id, account_id=account_id,
-        paid=True, no_count=True, draft=True, source_ref=ref,
-        notes=" · ".join(notes), user_id=user_id, splits=[], huchas=[],
-    )
-    await apply_card_bank_date(db, mv)
-    db.add(mv)
-    await db.flush()
-    await write_log(user_id, "movement", mv.id, "create",
-                    f"Borrador de {'ingreso' if p.income else 'gasto'} detectado: {mv.name} {p.amount:.2f}€ ({day})")
+    mv = await _save_draft(db, user_id, ref, p.merchant, p.amount, day, account_id, type_id, notes, p.income)
     return "draft", mv

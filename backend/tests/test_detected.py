@@ -2,6 +2,7 @@
 from datetime import date
 
 import pytest
+from sqlalchemy import select
 
 from app.models.account import Account
 from app.models.income_expense_group import IncomeExpenseGroup
@@ -126,13 +127,17 @@ async def test_ing_receipt_goes_to_account_by_iban(db, user):
         db, user.id, "n2", ING_PKG, "x", "Nuevo cargo de recibo",
         "Tu recibo de PayPal Europe S.a.r.l. et Cie S.C.A por importe de 7,30 ha sido cargado en tu cuenta terminada en 2222",
         DAY)
-    assert status == "draft" and mv.account_id == main.id and mv.name == "PayPal" and mv.bank_date == DAY
+    assert status == "draft" and mv.account_id is None and "sin cuenta" not in mv.notes and mv.name == "PayPal" and mv.bank_date == DAY
 
 
 @pytest.mark.asyncio
 async def test_unknown_notification_creates_nothing(db, user):
     await _setup(db, user)
-    assert await create_draft(db, user.id, "n3", ING_PKG, "x", "Bizum", "Has recibido 10,00 €", DAY) == ("ignored", None)
+    status, notice = await create_draft(db, user.id, "n3", ING_PKG, "x", "Bizum", "Has recibido 10,00 €", DAY)
+    assert status == "unknown" and notice.status == "pending" and float(notice.amount) == 10.0
+    # El mismo aviso otra vez: el mismo, sin repetirlo
+    status2, again = await create_draft(db, user.id, "n3", ING_PKG, "x", "Bizum", "Has recibido 10,00 €", DAY)
+    assert status2 == "unknown" and again.id == notice.id
 
 
 @pytest.mark.asyncio
@@ -189,7 +194,7 @@ async def test_bizum_received_is_income_draft(db, user):
 
     status, mv = await create_draft(db, user.id, "b1", ING_PKG, "x", "Bizum recibido", BIZUM_IN, DAY)
     assert status == "draft"
-    assert (mv.name, float(mv.money), mv.account_id, mv.movement_type_id) == ("Cumple Luis", 22.0, main.id, bizum.id)
+    assert (mv.name, float(mv.money), mv.account_id, mv.movement_type_id) == ("Cumple Luis", 22.0, None, bizum.id)
     assert "Bizum de Ana P.L." in mv.notes and mv.draft and mv.no_count
 
 
@@ -201,4 +206,98 @@ async def test_wallet_card_nickname_without_digits(db, user):
     p = parse_notification(WALLET_PKG, WALLET_CH, "BAR CENTRO", "8,40 € con Uso")
     assert (p.merchant, p.amount, p.last4, p.card_label) == ("Bar Centro", 8.4, "", "Uso")
     status, mv = await _wallet(db, user, title="BAR CENTRO", text="8,40 € con Uso")
-    assert status == "draft" and mv.account_id == main.id and "tarjeta «Uso»" in mv.notes
+    assert status == "draft" and mv.account_id is None and "sin cuenta" not in mv.notes and "tarjeta «Uso»" in mv.notes
+
+
+
+# ── avisos sin reconocer: el usuario marca qué es y se aprende ────────────────
+
+SHOP_PKG = "com.example.bank"
+
+
+def _pieces(title, text, marks):
+    """marks: {trozo: tipo} → trozos seguidos de «título\ntexto»."""
+    full = f"{title}\n{text}"
+    out, pos = [], 0
+    spans = sorted((full.index(f), f, k) for f, k in marks.items())
+    for start, frag, kind in spans:
+        if start > pos:
+            out.append({"text": full[pos:start], "kind": "text"})
+        out.append({"text": frag, "kind": kind})
+        pos = start + len(frag)
+    if pos < len(full):
+        out.append({"text": full[pos:], "kind": "text"})
+    return out
+
+
+def test_build_pattern_learns_the_structure():
+    from app.services.detected import build_pattern, match_rule
+    title, text = "Compra con tarjeta", "Pago de 23,40 EUR en BAR CENTRO con la tarjeta 1234. Saldo: 1.000,00"
+    pieces = [(p["text"], p["kind"]) for p in _pieces(title, text, {"23,40": "amount", "BAR CENTRO": "name",
+                                                                     "1.000,00": "any"})]
+    pat = build_pattern(pieces)
+    assert match_rule(pat, title, text) == ("Bar Centro", 23.4)
+    # Otro comercio, otro importe, otra tarjeta y otro saldo: misma estructura
+    assert match_rule(pat, title, "Pago de 7,05 EUR en LA TIENDA con la tarjeta 9999. Saldo: 55,10") == ("La Tienda", 7.05)
+    assert match_rule(pat, title, "Transferencia recibida de 10,00 EUR") is None
+    with pytest.raises(ValueError):
+        build_pattern([("sin importe", "text")])
+
+
+@pytest.mark.asyncio
+async def test_assign_notice_and_learn(db, user):
+    from app.routers.detected import AssignBody, assign_notice, dismiss_notice, list_notices, list_rules
+
+    main, _, t = await _setup(db, user)
+    title, text = "Compra con tarjeta", "Pago de 23,40 EUR en BAR CENTRO con la tarjeta 1234"
+    _, n1 = await create_draft(db, user.id, "u1", SHOP_PKG, "c", title, text, DAY)
+    _, n2 = await create_draft(db, user.id, "u2", SHOP_PKG, "c", title,
+                               "Pago de 5,00 EUR en KIOSKO con la tarjeta 1234", DAY)
+    _, n3 = await create_draft(db, user.id, "u3", SHOP_PKG, "c", "Otra cosa", "Saldo 3,00", DAY)
+    await db.commit()
+    assert [n.id for n in await list_notices(db=db, user=user)] == [n3.id, n2.id, n1.id]
+
+    res = await assign_notice(n1.id, AssignBody(
+        name="Bar Centro", amount=23.4, date=DAY, account_id=main.id, movement_type_id=t.id, learn=True,
+        pieces=_pieces(title, text, {"23,40": "amount", "BAR CENTRO": "name"})), db=db, user=user)
+    assert res.rule_id and res.also == 1
+    mv = await db.get(Movement, res.movement_id)
+    assert (mv.name, float(mv.money), mv.account_id, mv.movement_type_id, mv.draft) == ("Bar Centro", 23.4, None, t.id, True)
+    # El otro aviso igual ya es un borrador; el distinto sigue esperando
+    assert [n.id for n in await list_notices(db=db, user=user)] == [n3.id]
+    kiosko = (await db.execute(select(Movement).where(Movement.source_ref == "u2"))).scalar_one()
+    assert (kiosko.name, float(kiosko.money), kiosko.account_id, kiosko.movement_type_id) == ("Kiosko", 5.0, None, t.id)
+
+    # Los siguientes ya entran solos
+    status, mv4 = await create_draft(db, user.id, "u4", SHOP_PKG, "c", title,
+                                     "Pago de 12,00 EUR en FRUTERIA con la tarjeta 5678", DAY)
+    assert status == "draft" and mv4.name == "Fruteria" and mv4.account_id is None and "regla tuya" in mv4.notes
+    assert len(await list_rules(db=db, user=user)) == 1
+
+    await dismiss_notice(n3.id, db=db, user=user)
+    assert await list_notices(db=db, user=user) == []
+
+
+@pytest.mark.asyncio
+async def test_assign_without_name_mark_keeps_the_name(db, user):
+    from app.routers.detected import AssignBody, assign_notice
+
+    main, _, _ = await _setup(db, user)
+    title, text = "Cargo", "Se ha cargado 9,99 en tu cuenta"
+    _, n = await create_draft(db, user.id, "s1", SHOP_PKG, "c", title, text, DAY)
+    await assign_notice(n.id, AssignBody(name="Netflix", amount=9.99, date=DAY, account_id=main.id, learn=True,
+                                         pieces=_pieces(title, text, {"9,99": "amount"})), db=db, user=user)
+    status, mv = await create_draft(db, user.id, "s2", SHOP_PKG, "c", title, "Se ha cargado 10,99 en tu cuenta", DAY)
+    assert status == "draft" and (mv.name, float(mv.money)) == ("Netflix", 10.99)
+
+
+@pytest.mark.asyncio
+async def test_assign_rejects_pieces_that_do_not_match(db, user):
+    from fastapi import HTTPException
+    from app.routers.detected import AssignBody, assign_notice
+
+    await _setup(db, user)
+    _, n = await create_draft(db, user.id, "x1", SHOP_PKG, "c", "Cargo", "Se ha cargado 9,99", DAY)
+    with pytest.raises(HTTPException):
+        await assign_notice(n.id, AssignBody(name="X", amount=9.99, date=DAY, learn=True,
+                                             pieces=[{"text": "otra cosa 9,99", "kind": "text"}]), db=db, user=user)
