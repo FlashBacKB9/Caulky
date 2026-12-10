@@ -14,3 +14,4 @@ from app.models.audit_log import AuditLog
 from app.models.item_category_rule import ItemCategoryRule
 from app.models.api_key import ApiKey
 from app.models.app_setting import AppSetting
+from app.models.detected import DetectedNotice, DetectionRule

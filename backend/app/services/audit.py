@@ -56,7 +56,7 @@ _AUDIT = AuditLog.__table__
 
 # Tablas fuera del historial: el propio historial, usuarios y claves (secretos), ajustes de
 # la instalación y preferencias de pantalla (cambian a cada rato y no son datos).
-SKIP_TABLES = {"audit_logs", "users", "api_keys", "app_settings", "user_preferences"}
+SKIP_TABLES = {"audit_logs", "users", "api_keys", "app_settings", "user_preferences", "detected_notices"}
 LABEL_COLUMNS = ("name", "store_name", "original_name", "entity_name", "pattern", "filename")
 # Las filas guardan los datos para deshacer 90 días; el resumen se queda.
 RETENTION_DAYS = 90

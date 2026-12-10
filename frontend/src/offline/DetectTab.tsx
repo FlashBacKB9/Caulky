@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Copy, Loader2, X } from 'lucide-react'
+import { Check, Loader2, X } from 'lucide-react'
 import { Section } from '../pages/settings/shared'
-import { readUnknown, setDetectEnabled, type UnknownNotice } from './detect'
+import { setDetectEnabled } from './detect'
 import { CaulkyNative } from './native'
 
 /** Ajustes → Gastos automáticos (solo APK). */
@@ -41,12 +41,9 @@ export default function DetectTab() {
   const [status, setStatus] = useState<Status | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [unknown, setUnknown] = useState<UnknownNotice[]>([])
-  const [copied, setCopied] = useState(false)
 
   const refresh = useCallback(() => {
     CaulkyNative.detectStatus().then(setStatus).catch(() => {})
-    readUnknown().then(setUnknown)
   }, [])
   useEffect(() => {
     refresh()
@@ -71,12 +68,6 @@ export default function DetectTab() {
     if (on) await CaulkyNative.requestNotificationPermission()
     refresh()
   }
-  const copyUnknown = async () => {
-    await navigator.clipboard.writeText(unknown.map(u => JSON.stringify(u)).join('\n')).catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
   if (!status) return null
   const btn = 'rounded-lg px-3 py-1.5 text-sm border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200'
 
@@ -108,7 +99,7 @@ export default function DetectTab() {
               </p>
             )}
             <Toggle on={status.notify} onChange={setNotify} label="Avisarme al apuntar un borrador"
-              hint="Una notificación de Caulky que abre los borradores." />
+              hint="Una notificación de Caulky que abre los borradores (o los avisos que no reconozco)." />
             {status.notify && !status.notifications && (
               <StatusRow ok={false} label="Caulky no tiene permiso para avisar">
                 <button className={btn} onClick={() => CaulkyNative.requestNotificationPermission()}>Permitir avisos</button>
@@ -127,26 +118,14 @@ export default function DetectTab() {
         </p>
       </Section>
 
-      {unknown.length > 0 && (
-        <Section title="Avisos que no reconozco">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Avisos con importe que aún no sé leer (Bizum, transferencias, compras con la tarjeta física…). Cópialos y mándamelos
-            para añadirlos.
-          </p>
-          {unknown.slice(-10).reverse().map((u, i) => (
-            <div key={i} className="text-xs rounded-lg bg-gray-50 dark:bg-gray-800/60 px-2.5 py-1.5">
-              <span className="font-semibold text-gray-700 dark:text-gray-200">{u.title || '—'}</span>
-              <span className="text-gray-500"> · {u.text}</span>
-            </div>
-          ))}
-          <div className="flex gap-2">
-            <button onClick={copyUnknown} className={`${btn} flex items-center gap-1.5`}>
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? 'Copiados' : `Copiar los ${unknown.length}`}
-            </button>
-            <button onClick={() => CaulkyNative.clearUnknown().then(refresh)} className={btn}>Borrarlos</button>
-          </div>
-        </Section>
-      )}
+      <Section title="Avisos que no reconozco">
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Si llega un aviso con importe que no sé leer (Bizum, transferencias, otra app…), lo guardo y te aviso. En{' '}
+          <Link to="/movements?avisos=1" className="text-blue-600 dark:text-blue-400">Movimientos → avisos sin reconocer</Link>{' '}
+          tocas en el aviso cuál es el importe y cuál el nombre, eliges cuenta y tipo, y los siguientes iguales entran solos.
+          También desde el PC.
+        </p>
+      </Section>
     </>
   )
 }

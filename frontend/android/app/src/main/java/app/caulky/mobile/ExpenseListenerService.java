@@ -138,6 +138,15 @@ public class ExpenseListenerService extends NotificationListenerService {
                     seen.put("money", result.optDouble("money"));
                     DetectedStore.add(context, DetectedStore.NOTICED, seen);
                     newDrafts = true;
+                } else if ("unknown".equals(status)) {
+                    // No se supo leer: queda en Caulky para que el usuario diga qué es
+                    JSONObject seen = new JSONObject();
+                    seen.put("ref", item.optString("ref"));
+                    seen.put("name", result.optString("name"));
+                    if (!result.isNull("money")) seen.put("money", result.optDouble("money"));
+                    seen.put("unknown", true);
+                    DetectedStore.add(context, DetectedStore.NOTICED, seen);
+                    newDrafts = true;
                 } else if ("ignored".equals(status)) {
                     DetectedStore.add(context, DetectedStore.UNKNOWN, item);
                 }
@@ -199,21 +208,35 @@ public class ExpenseListenerService extends NotificationListenerService {
         }
         NumberFormat money = NumberFormat.getCurrencyInstance(new Locale("es", "ES"));
         java.util.List<String> lines = new java.util.ArrayList<>();
+        int unknown = 0;
         for (int i = noticed.length() - 1; i >= 0; i--) {
             JSONObject it = noticed.optJSONObject(i);
-            lines.add(it.optString("name") + " · " + money.format(it.optDouble("money")));
+            boolean unk = it.optBoolean("unknown");
+            if (unk) unknown++;
+            String amount = it.has("money") ? " · " + money.format(it.optDouble("money")) : "";
+            lines.add((unk ? "¿? " : "") + it.optString("name") + amount);
         }
+        int drafts = lines.size() - unknown;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Gastos detectados", NotificationManager.IMPORTANCE_DEFAULT);
             ch.setDescription("Aviso al apuntar en borrador un pago detectado");
             context.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
-        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("caulky://open/movements?borradores=1"));
+        // Con alguno sin reconocer se abre la ventana para decir qué es
+        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(unknown > 0
+                ? "caulky://open/movements?borradores=1&avisos=1" : "caulky://open/movements?borradores=1"));
         open.setPackage(context.getPackageName());
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(context, NOTIF_ID, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String title = lines.size() == 1 ? "Gasto en borrador: toca para revisarlo" : lines.size() + " gastos en borrador: toca para revisarlos";
+        String title;
+        if (unknown == 0) {
+            title = drafts == 1 ? "Gasto en borrador: toca para revisarlo" : drafts + " gastos en borrador: toca para revisarlos";
+        } else if (drafts == 0) {
+            title = unknown == 1 ? "Aviso sin reconocer: toca para decirme qué es" : unknown + " avisos sin reconocer: toca para decirme qué son";
+        } else {
+            title = drafts + (drafts == 1 ? " borrador" : " borradores") + " y " + unknown + " sin reconocer: toca para revisarlos";
+        }
         NotificationCompat.InboxStyle inbox = new NotificationCompat.InboxStyle();
         for (int i = 0; i < Math.min(lines.size(), 5); i++) inbox.addLine(lines.get(i));
         if (lines.size() > 5) inbox.setSummaryText("y " + (lines.size() - 5) + " más");

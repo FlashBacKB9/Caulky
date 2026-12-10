@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { syncPref } from '../utils/prefSync'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getMovements, updateMovement, deleteMovement, createMovement, type Movement } from '../api/movements'
+import { getMovements, getMovement, updateMovement, deleteMovement, createMovement, type Movement } from '../api/movements'
 import { getMovementTypes, type MovementType } from '../api/movementTypes'
 import { getGroups } from '../api/groups'
 import { getAccountsSummary, getCreditCycles, createCreditCharge, type CreditCycle } from '../api/accounts'
@@ -15,9 +15,11 @@ import { TagChips } from '../components/TagPicker'
 import TagsView from '../components/TagsView'
 import { applyTags, createTag, getTags } from '../api/tags'
 import { buildPerspective, balanceDelta, amountForAccount, displayAmount, isNeutralSettlement } from '../utils/accountView'
-import { ArrowLeftRight, MessageSquare, Paperclip, Inbox, X, Check, Plus, SlidersHorizontal, ChevronUp, ChevronDown, Filter, Bookmark, Trash2, Table2, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Copy, GripVertical, Download, Users, Search, ArrowUpDown, Clock, EyeOff, Smartphone, Tag as TagIcon } from 'lucide-react'
+import { ArrowLeftRight, MessageSquare, Paperclip, Inbox, X, Check, Plus, SlidersHorizontal, ChevronUp, ChevronDown, Filter, Bookmark, Trash2, Table2, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Copy, GripVertical, Download, Users, Search, ArrowUpDown, Clock, EyeOff, Smartphone, Tag as TagIcon, MessageCircleQuestion } from 'lucide-react'
 import { useCurrency } from '../hooks/useCurrency'
 import { ackDetected } from '../offline/detect'
+import NoticesModal from '../components/NoticesModal'
+import { getNotices } from '../api/detected'
 import { useDateFormat } from '../hooks/useDateFormat'
 import { t, getDayNames, getMonthNames } from '../utils/i18n'
 
@@ -1021,6 +1023,19 @@ export default function Movements() {
   }
   // Ya se ven los borradores: fuera el aviso del móvil
   useEffect(() => { ackDetected() }, [])
+  // Avisos del móvil sin reconocer (?avisos=1 desde la notificación del móvil)
+  const { data: notices = [] } = useQuery({ queryKey: ['detected-notices'], queryFn: getNotices })
+  const noticesParam = searchParams.get('avisos')
+  const [showNotices, setShowNotices] = useState(() => !!noticesParam)
+  const [lastNoticesParam, setLastNoticesParam] = useState(noticesParam)
+  if (noticesParam !== lastNoticesParam) {
+    setLastNoticesParam(noticesParam)
+    if (noticesParam) setShowNotices(true)
+  }
+  const openCreatedDraft = (id: number) => {
+    setShowNotices(false)
+    getMovement(id).then(mv => confirmDraft(mv)).catch(() => {})
+  }
   const colPickerRef = useRef<HTMLDivElement>(null)
   const yearPickerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -1487,6 +1502,7 @@ export default function Movements() {
   return (
     <div className="p-3 md:p-6 space-y-4">
       {showForm && <MovementForm onClose={() => setShowForm(false)} />}
+      {showNotices && <NoticesModal onClose={() => setShowNotices(false)} onCreated={openCreatedDraft} />}
       {selectedMv && (
         <MovementDetailModal
           movement={selectedMv}
@@ -1640,6 +1656,15 @@ export default function Movements() {
               </button>
             )}
           </div>
+
+          {/* Avisos del móvil que no se supieron leer */}
+          {notices.length > 0 && (
+            <button onClick={() => setShowNotices(true)} title="Avisos del móvil sin reconocer: dime qué son"
+              className="flex items-center gap-1 px-2 py-1.5 text-xs font-semibold border rounded-lg border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40">
+              <MessageCircleQuestion className="w-3.5 h-3.5" strokeWidth={2} />
+              <span className="tabular-nums">{notices.length}</span>
+            </button>
+          )}
 
           {/* Filtros */}
           <button onClick={() => setShowFilters(v => !v)} title={t('movements.filtersBtn')}
