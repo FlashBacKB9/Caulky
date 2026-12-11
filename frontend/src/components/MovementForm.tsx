@@ -3,11 +3,12 @@ import { t } from '../utils/i18n'
 import { useSharedMovements } from '../hooks/useSharedMovements'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getMovementTypes, type MovementType } from '../api/movementTypes'
-import { createMovement, type Movement, type MovementHucha, type MovementSplit } from '../api/movements'
+import { createMovement, type Movement, type MovementHucha, type MovementSplit, type TagShare } from '../api/movements'
 import { HuchaSplitField } from './HuchaSplit'
 import { poolForType } from '../utils/huchas'
 import SplitCategoryModal, { SplitSummary } from './SplitCategoryModal'
 import TagMenuButton from './TagMenuButton'
+import { manualShares } from '../utils/tagShares'
 import { TagPanel } from './TagsView'
 import MovementDetailModal from './MovementDetailModal'
 import { MULTI_TYPE, mainSplitType } from '../utils/splits'
@@ -212,6 +213,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
     // Reparto entre huchas; mientras no se toque sigue al reparto por defecto
     huchas: [] as MovementHucha[], huchasManual: false,
     tag_ids: [] as number[],
+    tag_shares: [] as TagShare[],
   })
   const [huchasOk, setHuchasOk] = useState(true)
   // Información de una etiqueta (panel a la derecha) y un movimiento abierto desde ella
@@ -302,6 +304,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
         paid: form.paid, no_count: form.no_count, notes: form.notes || undefined,
         is_shared: form.is_shared, shared_between, my_share,
         tag_ids: form.tag_ids.length ? form.tag_ids : undefined,
+        tag_shares: form.tag_ids.length > 1 ? manualShares(form.tag_ids, form.tag_shares) : undefined,
       })
       if (pendingFiles.length) {
         const fd = new FormData()
@@ -365,7 +368,7 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
       paid: tpl.paid, no_count: tpl.no_count, notes: tpl.notes,
       is_shared: false, shared_between: '2', my_share: '',
       splits: [], huchas: [], huchasManual: false,
-      tag_ids: prev.tag_ids,
+      tag_ids: prev.tag_ids, tag_shares: prev.tag_shares,
     }))
     setPanel('form')
   }
@@ -570,7 +573,10 @@ export default function MovementForm({ onClose, initialDate, initialValues, onMo
             </div>
             <div className="flex items-center justify-end gap-1 min-w-0">
               {panel === 'form' && (
-                <TagMenuButton value={form.tag_ids} onChange={ids => set('tag_ids', ids)} onOpenTag={tg => setTagPanel(tg.id)} />
+                <TagMenuButton value={form.tag_ids} onChange={ids => set('tag_ids', ids)} onOpenTag={tg => setTagPanel(tg.id)}
+                  shares={form.tag_shares} onSharesChange={sh => set('tag_shares', sh)}
+                  splits={form.is_transfer ? undefined : form.splits}
+                  amount={parseFloat(form.money) || undefined} types={types} />
               )}
               <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0">
                 <X className="w-4 h-4" />

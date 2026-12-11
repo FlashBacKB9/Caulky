@@ -8,9 +8,22 @@ import type { MovementType } from '../api/movementTypes'
 import MovementDetailModal from './MovementDetailModal'
 import { useCurrency } from '../hooks/useCurrency'
 import { useDateFormat } from '../hooks/useDateFormat'
+import { tagFraction } from '../utils/tagShares'
 
 /** Un movimiento aún no cerrado: sin pagar o sin contar (p. ej. un Bizum que no ha llegado). */
 const isPending = (mv: Movement) => mv.no_count || !mv.paid
+
+/** Copia de un movimiento con solo la parte que le toca a una etiqueta → el movimiento entero. */
+const original = new WeakMap<Movement, Movement>()
+
+/** El movimiento con solo la parte de la etiqueta (si lleva varias); `dinero_total`, el entero. */
+function forTag(mv: Movement, tagId: number): Movement {
+  const f = tagFraction(mv, tagId)
+  if (Math.abs(f - 1) < 1e-9) return mv
+  const part = { ...mv, dinero: Math.round(mv.dinero * f * 100) / 100, dinero_total: mv.dinero }
+  original.set(part, mv)
+  return part
+}
 
 interface TagGroup {
   tag: Tag
@@ -42,7 +55,7 @@ function buildGroups(tags: Tag[], movements: Movement[]): TagGroup[] {
   }
   const byDateDesc = (a: Movement, b: Movement) => b.date.localeCompare(a.date) || b.id - a.id
   return tags.map(tag => {
-    const mvs = (byTag.get(tag.id) ?? []).filter(mv => !mv.credit_cycle_end)
+    const mvs = (byTag.get(tag.id) ?? []).filter(mv => !mv.credit_cycle_end).map(mv => forTag(mv, tag.id))
     const spent = mvs.filter(mv => mv.dinero < 0).sort(byDateDesc)
     const income = mvs.filter(mv => mv.dinero > 0).sort(byDateDesc)
     const sum = (l: Movement[]) => Math.round(l.reduce((s, mv) => s + mv.dinero, 0) * 100) / 100
@@ -88,13 +101,18 @@ function MovementLine({ mv, onOpen }: { mv: Movement; onOpen: (mv: Movement) => 
   const { fmtDate } = useDateFormat()
   const pending = isPending(mv)
   return (
-    <button type="button" onClick={() => onOpen(mv)}
+    <button type="button" onClick={() => onOpen(original.get(mv) ?? mv)}
       className={`w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors ${pending ? 'opacity-60' : ''}`}>
       <span className="text-xs text-gray-400 dark:text-gray-500 tabular-nums shrink-0 w-[4.5rem]">{fmtDate(mv.date)}</span>
       <span className="flex-1 min-w-0 truncate text-sm text-gray-700 dark:text-gray-200">{mv.name}</span>
       {pending && (
         <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
           <Clock className="w-3 h-3" /><span className="hidden sm:inline">Pendiente</span>
+        </span>
+      )}
+      {mv.dinero_total != null && (
+        <span className="text-[11px] text-gray-400 dark:text-gray-500 tabular-nums shrink-0" title="Parte de esta etiqueta: el movimiento lleva varias">
+          de {fmt(Math.abs(mv.dinero_total))}
         </span>
       )}
       <span className={`text-sm font-mono tabular-nums shrink-0 ${mv.dinero >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
@@ -232,7 +250,7 @@ function TagCard({ group, onOpen, onShowInTable, inPanel, onDeleted }: {
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-medium text-amber-600 dark:text-amber-400 mr-1">Falta por llegar:</span>
               {pendingNames(group.pendingInMvs).map(p => (
-                <button key={p.id} type="button" onClick={() => onOpen(p.mv)}
+                <button key={p.id} type="button" onClick={() => onOpen(original.get(p.mv) ?? p.mv)}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-100">
                   {p.name} <span className="font-mono">{fmt(p.amount)}</span>
                 </button>
@@ -243,7 +261,7 @@ function TagCard({ group, onOpen, onShowInTable, inPanel, onDeleted }: {
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-medium text-red-500 mr-1">Falta por pagar:</span>
               {pendingNames(group.pendingOutMvs).map(p => (
-                <button key={p.id} type="button" onClick={() => onOpen(p.mv)}
+                <button key={p.id} type="button" onClick={() => onOpen(original.get(p.mv) ?? p.mv)}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-300 hover:bg-red-100">
                   {p.name} <span className="font-mono">{fmt(Math.abs(p.amount))}</span>
                 </button>

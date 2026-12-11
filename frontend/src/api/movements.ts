@@ -20,6 +20,19 @@ export interface MovementHucha {
   money: number
 }
 
+/** Parte de un movimiento que le toca a una de sus etiquetas (ver utils/tagShares). */
+export interface TagShare {
+  tag_id: number
+  /** Porcentaje elegido a mano. */
+  percent?: number | null
+  /** Tipo de la categoría múltiple que le toca (elegido o puesto solo). */
+  movement_type_id?: number | null
+  /** Lo que cuenta en la etiqueta (0–1); solo en lo que devuelve el servidor. */
+  fraction?: number
+  /** La parte salió sola, sin elegirla. */
+  auto?: boolean
+}
+
 export interface Movement {
   id: number
   name: string
@@ -53,6 +66,8 @@ export interface Movement {
   huchas?: MovementHucha[]
   /** Etiquetas (ids de /tags). */
   tag_ids?: number[]
+  /** Reparto entre etiquetas; al enviarlo dice también qué etiquetas lleva. */
+  tag_shares?: TagShare[]
 }
 
 export const getMovements = (params?: { year?: number; month?: number; unassigned?: boolean }) =>

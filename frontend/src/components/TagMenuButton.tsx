@@ -2,7 +2,119 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Plus, Tag as TagIcon } from 'lucide-react'
 import { byNearest, createTag, getTags, tagColor, type Tag } from '../api/tags'
+import type { MovementSplit, TagShare } from '../api/movements'
+import type { MovementType } from '../api/movementTypes'
+import { computeTagShares } from '../utils/tagShares'
+import { useCurrency } from '../hooks/useCurrency'
 import { TagChip } from './TagPicker'
+
+const pctText = (f: number) => String(Math.round(f * 1000) / 10).replace('.', ',')
+
+/** Porcentaje a mano: se guarda al salir del campo o con Intro; vacío = repartir solo. */
+function PercentInput({ value, placeholder, onCommit }: {
+  value: number | null; placeholder: string; onCommit: (v: number | null) => void
+}) {
+  const show = (v: number | null) => v == null ? '' : String(v).replace('.', ',')
+  const [text, setText] = useState(show(value))
+  // Si el valor cambia desde fuera (guardado, «Repartir solo»), el campo lo sigue
+  const [last, setLast] = useState(value)
+  if (value !== last) { setLast(value); setText(show(value)) }
+  const commit = () => {
+    const t = text.trim().replace(',', '.')
+    const n = t === '' ? null : Math.min(100, Math.max(0, parseFloat(t)))
+    if (n !== null && Number.isNaN(n)) { setText(show(value)); return }
+    if (n !== value) onCommit(n)
+  }
+  return (
+    <span className="relative shrink-0">
+      <input value={text} inputMode="decimal" placeholder={placeholder}
+        onChange={e => setText(e.target.value)} onBlur={commit}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit() } }}
+        className="w-16 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md pl-1.5 pr-5 py-0.5 text-xs text-right tabular-nums text-gray-800 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-600" />
+      <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-400 pointer-events-none">%</span>
+    </span>
+  )
+}
+
+/**
+ * Con varias etiquetas, cuánto del movimiento cuenta en cada una. Por defecto se reparte solo
+ * (un tipo de la categoría múltiple por etiqueta o a partes iguales); se puede elegir el tipo
+ * de cada etiqueta con un toque o escribir el porcentaje.
+ */
+export function TagSharesEditor({ tagIds, tags, shares, onChange, splits, amount, types }: {
+  tagIds: number[]
+  tags: Tag[]
+  shares: TagShare[]
+  onChange: (s: TagShare[]) => void
+  splits?: MovementSplit[]
+  amount?: number
+  types?: MovementType[]
+}) {
+  const { fmt } = useCurrency()
+  const rows = computeTagShares(tagIds, shares, splits)
+  const byId = new Map(tags.map(t => [t.id, t]))
+  const typeName = new Map((types ?? []).map(t => [t.id, t.name]))
+  const splitTypes = splits && splits.length > 1 ? [...new Set(splits.map(s => s.movement_type_id))] : []
+  const manual = new Map(shares.map(s => [s.tag_id, s]))
+  const set = (tagId: number, s: Omit<TagShare, 'tag_id'>) =>
+    onChange(tagIds.map(id => id === tagId ? { tag_id: id, ...s } : (manual.get(id) ?? { tag_id: id })))
+  const anyManual = rows.some(r => !r.auto)
+  const sum = rows.reduce((a, r) => a + r.fraction, 0)
+
+  return (
+    <div className="border-t border-gray-100 dark:border-gray-800 p-2 space-y-2">
+      <div className="flex items-center justify-between px-0.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Reparto entre etiquetas</span>
+        {anyManual && (
+          <button type="button" onClick={() => onChange(tagIds.map(id => ({ tag_id: id })))}
+            className="text-[11px] text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 underline">Repartir solo</button>
+        )}
+      </div>
+      {rows.map(r => {
+        const tag = byId.get(r.tag_id)
+        if (!tag) return null
+        return (
+          <div key={r.tag_id} className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tagColor(tag) }} />
+              <span className="flex-1 min-w-0 truncate text-sm text-gray-700 dark:text-gray-200">{tag.name}</span>
+              <PercentInput value={r.percent} placeholder={pctText(r.fraction)}
+                onCommit={v => set(r.tag_id, v == null ? {} : { percent: v })} />
+              {amount != null && (
+                <span className="w-16 text-right text-xs font-mono tabular-nums text-gray-500 dark:text-gray-400 shrink-0">
+                  {fmt(Math.abs(amount) * r.fraction)}
+                </span>
+              )}
+            </div>
+            {splitTypes.length > 1 && (
+              <div className="flex flex-wrap gap-1 pl-[1.125rem]">
+                {splitTypes.map(tid => {
+                  const on = r.percent == null && r.movement_type_id === tid
+                  return (
+                    <button key={tid} type="button" title={on && r.auto ? 'Asignado solo' : 'Esta etiqueta es este tipo'}
+                      onClick={() => set(r.tag_id, on && !r.auto ? {} : { movement_type_id: tid })}
+                      className={`px-2 py-0.5 rounded-full text-[11px] border transition-colors ${on
+                        ? r.auto
+                          ? 'border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200'
+                          : 'border-gray-700 dark:border-gray-300 bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900'
+                        : 'border-gray-200 dark:border-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}>
+                      {typeName.get(tid) ?? 'Tipo'}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {Math.abs(sum - 1) > 0.001 && (
+        <p className="text-[11px] text-amber-600 dark:text-amber-400 px-0.5">
+          Suman {pctText(sum)} %: {sum < 1 ? 'una parte del movimiento no cuenta en ninguna etiqueta' : 'una parte cuenta en más de una'}.
+        </p>
+      )}
+    </div>
+  )
+}
 
 /** «hoy», «hace 3 días», «en 2 meses»… para la fecha más cercana de una etiqueta. */
 function fmtNear(t: Tag): string {
@@ -22,11 +134,17 @@ function fmtNear(t: Tag): string {
  * información con `onOpenTag`) y un botón con el icono que despliega la lista para poner o
  * quitar, ordenada por la fecha más cercana a hoy (pasada o futura), o escribir una nueva.
  */
-export default function TagMenuButton({ value, onChange, onOpenTag, busy }: {
+export default function TagMenuButton({ value, onChange, onOpenTag, busy, shares, onSharesChange, splits, amount, types }: {
   value: number[]
   onChange: (ids: number[]) => void
   onOpenTag?: (tag: Tag) => void
   busy?: boolean
+  /** Reparto entre etiquetas (lo elegido a mano); con `onSharesChange` se edita en el menú. */
+  shares?: TagShare[]
+  onSharesChange?: (s: TagShare[]) => void
+  splits?: MovementSplit[]
+  amount?: number
+  types?: MovementType[]
 }) {
   const qc = useQueryClient()
   const { data: tags = [] } = useQuery({ queryKey: ['tags'], queryFn: getTags, staleTime: 30_000 })
@@ -108,7 +226,7 @@ export default function TagMenuButton({ value, onChange, onOpenTag, busy }: {
         <TagIcon className="w-4 h-4" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-50 w-72 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl">
+        <div className={`absolute right-0 top-full mt-1 z-50 ${onSharesChange && value.length > 1 ? 'w-[22rem]' : 'w-72'} rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl`}>
           <div className="p-2 border-b border-gray-100 dark:border-gray-800">
             <input ref={inputRef} autoFocus value={text} onKeyDown={onKeyDown}
               onChange={e => { setText(e.target.value); setActive(0); setError('') }}
@@ -142,6 +260,10 @@ export default function TagMenuButton({ value, onChange, onOpenTag, busy }: {
               </button>
             )}
           </div>
+          {onSharesChange && value.length > 1 && (
+            <TagSharesEditor tagIds={value} tags={tags} shares={shares ?? []} onChange={onSharesChange}
+              splits={splits} amount={amount} types={types} />
+          )}
         </div>
       )}
     </div>

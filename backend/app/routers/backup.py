@@ -130,7 +130,13 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
             "movements": [
                 {**_clean(m), "splits": [{"movement_type_id": s.movement_type_id, "money": float(s.money)} for s in m.splits],
                  "huchas": [{"account_id": h.account_id, "money": float(h.money)} for h in m.huchas],
-                 "tags": [link.tag_id for link in m.tag_links]}
+                 "tags": [link.tag_id for link in m.tag_links],
+                 # Reparto elegido a mano entre etiquetas (las que se reparten solas no salen)
+                 "tag_shares": [
+                     {"tag_id": link.tag_id, "movement_type_id": link.movement_type_id,
+                      "percent": float(link.percent) if link.percent is not None else None}
+                     for link in m.tag_links if link.percent is not None or link.movement_type_id is not None
+                 ]}
                 for m in movements
             ],
             "investment_funds":     [_clean(f) for f in inv_funds],
@@ -291,7 +297,7 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
                 await db.flush()
                 tag_id_map[t["id"]] = tag.id
             pending = []
-            _mv_skip = {"user_id", "files", "id", "splits", "huchas", "tags", "tag_links"}
+            _mv_skip = {"user_id", "files", "id", "splits", "huchas", "tags", "tag_links", "tag_shares"}
             for m in payload.db.get("movements", []):
                 d = {k: v for k, v in m.items() if k not in _mv_skip}
                 split_types = [await remap(MovementType, type_id_map, s["movement_type_id"]) for s in m.get("splits") or []]
@@ -304,10 +310,18 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
                     hid = await remap(Account, account_id_map, h["account_id"])
                     if hid is not None:
                         d["huchas"].append(MovementHucha(account_id=hid, money=h["money"]))
-                d["tag_links"] = [
-                    MovementTag(tag_id=tag_id_map[tid])
-                    for tid in dict.fromkeys(m.get("tags") or []) if tid in tag_id_map
-                ]
+                shares = {sh["tag_id"]: sh for sh in m.get("tag_shares") or []}
+                d["tag_links"] = []
+                for tid in dict.fromkeys(m.get("tags") or []):
+                    if tid not in tag_id_map:
+                        continue
+                    sh = shares.get(tid) or {}
+                    share_type = sh.get("movement_type_id")
+                    if share_type is not None:
+                        share_type = await remap(MovementType, type_id_map, share_type)
+                    d["tag_links"].append(MovementTag(
+                        tag_id=tag_id_map[tid], percent=sh.get("percent"), movement_type_id=share_type,
+                    ))
                 d["date"]      = _parse_date(d.get("date"))
                 d["bank_date"] = _parse_date(d.get("bank_date"))
                 for k in ("credit_cycle_end", "credit_cycle_start"):

@@ -36,6 +36,20 @@ class MovementHuchaRead(MovementHuchaIn):
     model_config = {"from_attributes": True}
 
 
+class TagShareIn(BaseModel):
+    """Parte de un movimiento que le toca a una de sus etiquetas: un porcentaje a mano o uno
+    de los tipos de su categoría múltiple. Los dos vacíos = repartir solo."""
+    tag_id: int
+    percent: Optional[float] = None
+    movement_type_id: Optional[int] = None
+
+
+class TagShareRead(TagShareIn):
+    # Lo que cuenta en la etiqueta (0–1) y si salió solo, sin elegirlo
+    fraction: float = 1.0
+    auto: bool = True
+
+
 class MovementBase(BaseModel):
     name: str
     money: float
@@ -60,6 +74,8 @@ class MovementCreate(MovementBase):
     huchas: Optional[list[MovementHuchaIn]] = None
     # Etiquetas (ids de /tags)
     tag_ids: Optional[list[int]] = None
+    # Reparto entre etiquetas; si viene, también dice qué etiquetas lleva
+    tag_shares: Optional[list[TagShareIn]] = None
 
 
 class MovementUpdate(BaseModel):
@@ -86,6 +102,8 @@ class MovementUpdate(BaseModel):
     huchas: Optional[list[MovementHuchaIn]] = None
     # None = sin cambios; [] = quitar todas
     tag_ids: Optional[list[int]] = None
+    # None = sin cambios; si viene, también dice qué etiquetas lleva
+    tag_shares: Optional[list[TagShareIn]] = None
 
 
 class MovementRead(MovementBase):
@@ -99,6 +117,7 @@ class MovementRead(MovementBase):
     splits: list[MovementSplitRead] = []
     huchas: list[MovementHuchaRead] = []
     tag_ids: list[int] = []
+    tag_shares: list[TagShareRead] = []
     from_account_id: Optional[int] = None
     credit_cycle_end: Optional[_Date] = None
     credit_cycle_start: Optional[_Date] = None

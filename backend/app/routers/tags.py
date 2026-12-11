@@ -59,7 +59,7 @@ async def _stats(db: AsyncSession, tags: list[Tag]) -> list[TagRead]:
         if mv.draft:
             continue
         data = _enrich(mv)
-        d = round(data.dinero, 2)
+        share = {s.tag_id: s.fraction for s in data.tag_shares}
         pending = mv.no_count or not mv.paid
         day = str(mv.date)
         dist = abs((mv.date - today).days)
@@ -67,6 +67,8 @@ async def _stats(db: AsyncSession, tags: list[Tag]) -> list[TagRead]:
             r = out.get(tid)
             if r is None:
                 continue
+            # Con varias etiquetas, solo la parte que le toca a esta
+            d = round(data.dinero * share.get(tid, 1.0), 2)
             r.count += 1
             r.first_date = min(r.first_date or day, day)
             r.last_date = max(r.last_date or day, day)
