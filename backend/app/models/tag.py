@@ -32,7 +32,7 @@ class MovementTag(Base):
     """Un movimiento lleva una etiqueta.
 
     Con varias etiquetas, la parte del movimiento que le toca a esta: el porcentaje a mano
-    (`percent`) o el de uno de los tipos de su categoría múltiple (`movement_type_id`). Sin
+    (`percent`), una cantidad exacta (`amount`) o el de uno de los tipos de su categoría múltiple (`movement_type_id`). Sin
     ninguno, se reparte solo (ver `services.tags.tag_shares`).
     """
     __tablename__ = "movement_tags"
@@ -46,6 +46,8 @@ class MovementTag(Base):
         ForeignKey("tags.id", ondelete="CASCADE"), nullable=False, index=True
     )
     percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
+    # Cantidad exacta en euros (en positivo, sobre el importe del movimiento)
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     movement_type_id: Mapped[int | None] = mapped_column(
         ForeignKey("movement_types.id", ondelete="SET NULL"), nullable=True
     )

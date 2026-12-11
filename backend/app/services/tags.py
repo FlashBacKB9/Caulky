@@ -43,9 +43,10 @@ async def apply_tags(db: AsyncSession, user_id, mv: Movement, tag_ids: list[int]
 def tag_shares(mv: Movement) -> list[dict]:
     """Parte del movimiento que le toca a cada etiqueta, en orden de etiqueta.
 
-    Cada una: `tag_id`, `fraction` (0–1, lo que cuenta en la etiqueta), `percent` y
+    Cada una: `tag_id`, `fraction` (0–1, lo que cuenta en la etiqueta), `percent`, `amount` y
     `movement_type_id` (lo elegido a mano, o None) y `auto` (si la parte salió sola).
 
+    - Con cantidad exacta, esa cantidad sobre el importe del movimiento.
     - Con porcentaje a mano, ese porcentaje.
     - Con un tipo de la categoría múltiple, lo que pesa ese tipo en el movimiento.
     - Las demás se reparten lo que queda: si quedan tantas como tipos sin usar de la categoría
@@ -67,8 +68,13 @@ def tag_shares(mv: Movement) -> list[dict]:
     used_types: set[int] = set()
     for link in links:
         pct = float(link.percent) if link.percent is not None else None
-        row = {"tag_id": link.tag_id, "percent": pct, "movement_type_id": None, "fraction": None, "auto": False}
-        if pct is not None:
+        amt = float(link.amount) if link.amount is not None else None
+        row = {"tag_id": link.tag_id, "percent": pct, "amount": amt, "movement_type_id": None,
+               "fraction": None, "auto": False}
+        if amt is not None:
+            row["percent"] = None
+            row["fraction"] = abs(amt) / abs(float(mv.money)) if float(mv.money) else 0.0
+        elif pct is not None:
             row["fraction"] = pct / 100
         elif link.movement_type_id in type_frac:
             row["movement_type_id"] = link.movement_type_id
@@ -90,15 +96,23 @@ def tag_shares(mv: Movement) -> list[dict]:
 
 
 def apply_tag_shares(mv: Movement, shares: list[dict]) -> None:
-    """Guarda lo elegido a mano para cada etiqueta (porcentaje o tipo); las que no vienen o
+    """Guarda lo elegido a mano para cada etiqueta (cantidad, porcentaje o tipo); las que no vienen o
     vienen vacías pasan a repartirse solas. Llamar después de las partes del movimiento."""
     by_tag = {int(s["tag_id"]): s for s in shares}
     types = {tid for tid, _ in split_parts(mv) if tid is not None}
     fixed = 0.0
+    total = abs(float(mv.money or 0))
     for link in mv.tag_links:
         s = by_tag.get(link.tag_id) or {}
-        pct, tid = s.get("percent"), s.get("movement_type_id")
-        if pct is not None:
+        amt, pct, tid = s.get("amount"), s.get("percent"), s.get("movement_type_id")
+        link.amount = None
+        if amt is not None:
+            amt = round(abs(float(amt)), 2)
+            if amt > total + 0.001:
+                raise HTTPException(400, "La cantidad de una etiqueta no puede pasar del importe del movimiento")
+            link.amount, link.percent, link.movement_type_id = Decimal(str(amt)), None, None
+            fixed += amt / total * 100 if total else 0
+        elif pct is not None:
             pct = round(float(pct), 2)
             if not 0 <= pct <= 100:
                 raise HTTPException(400, "El porcentaje de una etiqueta va de 0 a 100")
