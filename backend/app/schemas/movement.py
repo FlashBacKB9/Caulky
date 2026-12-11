@@ -37,10 +37,12 @@ class MovementHuchaRead(MovementHuchaIn):
 
 
 class TagShareIn(BaseModel):
-    """Parte de un movimiento que le toca a una de sus etiquetas: un porcentaje a mano o uno
-    de los tipos de su categoría múltiple. Los dos vacíos = repartir solo."""
+    """Parte de un movimiento que le toca a una de sus etiquetas: un porcentaje o una cantidad a
+    mano, o uno de los tipos de su categoría múltiple. Los dos vacíos = repartir solo."""
     tag_id: int
     percent: Optional[float] = None
+    # Cantidad exacta en euros, en positivo
+    amount: Optional[float] = None
     movement_type_id: Optional[int] = None
 
 

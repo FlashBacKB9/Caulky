@@ -231,3 +231,18 @@ async def test_tag_shares_validation(db, user):
         await update_movement(mv.id, MovementUpdate(tag_shares=[{"tag_id": a.id, "percent": 80}, {"tag_id": b.id, "percent": 40}]), db, user)
     with pytest.raises(HTTPException):   # sin categoría múltiple no se elige tipo
         await update_movement(mv.id, MovementUpdate(tag_shares=[{"tag_id": a.id, "movement_type_id": rh.id}]), db, user)
+
+
+async def test_tag_share_exact_amount(db, user):
+    rh, bolos = await _two_types(db, user)
+    a = await create_tag(TagCreate(name="Regalo"), db, user)
+    b = await create_tag(TagCreate(name="Bolos"), db, user)
+    mv = await create_movement(_mv(rh, "Bizum", -28, [a.id, b.id]), db, user)
+    mv = await update_movement(mv.id, MovementUpdate(tag_shares=[{"tag_id": a.id, "amount": 22}, {"tag_id": b.id}]), db, user)
+    shares = {s.tag_id: s for s in mv.tag_shares}
+    assert shares[a.id].amount == 22 and shares[a.id].fraction * 28 == pytest.approx(22)
+    assert shares[b.id].fraction * 28 == pytest.approx(6) and shares[b.id].auto
+    by = {t.id: t for t in await list_tags(db, user)}
+    assert by[a.id].received == pytest.approx(22) and by[b.id].received == pytest.approx(6)
+    with pytest.raises(HTTPException):
+        await update_movement(mv.id, MovementUpdate(tag_shares=[{"tag_id": a.id, "amount": 30}, {"tag_id": b.id}]), db, user)

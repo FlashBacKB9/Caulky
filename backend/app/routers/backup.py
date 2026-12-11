@@ -134,8 +134,10 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
                  # Reparto elegido a mano entre etiquetas (las que se reparten solas no salen)
                  "tag_shares": [
                      {"tag_id": link.tag_id, "movement_type_id": link.movement_type_id,
-                      "percent": float(link.percent) if link.percent is not None else None}
-                     for link in m.tag_links if link.percent is not None or link.movement_type_id is not None
+                      "percent": float(link.percent) if link.percent is not None else None,
+                      "amount": float(link.amount) if link.amount is not None else None}
+                     for link in m.tag_links
+                     if link.percent is not None or link.amount is not None or link.movement_type_id is not None
                  ]}
                 for m in movements
             ],
@@ -320,7 +322,8 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
                     if share_type is not None:
                         share_type = await remap(MovementType, type_id_map, share_type)
                     d["tag_links"].append(MovementTag(
-                        tag_id=tag_id_map[tid], percent=sh.get("percent"), movement_type_id=share_type,
+                        tag_id=tag_id_map[tid], percent=sh.get("percent"), amount=sh.get("amount"),
+                        movement_type_id=share_type,
                     ))
                 d["date"]      = _parse_date(d.get("date"))
                 d["bank_date"] = _parse_date(d.get("bank_date"))

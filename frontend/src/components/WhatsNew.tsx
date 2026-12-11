@@ -8,7 +8,7 @@ import api from '../api/client'
  * a salir ni en este navegador ni en otro, ni en el móvil. Para unas novedades nuevas basta con
  * cambiar `TOUR_ID` y los pasos.
  */
-const TOUR_ID = 'novedades-2026-12-etiquetas-gastos-automaticos-v2'
+const TOUR_ID = 'novedades-2026-12-etiquetas-gastos-automaticos-v3'
 
 // Capturas en public/novedades con nombre fijo (sin hash): si se redespliega con la página
 // abierta, una versión anterior de la app las sigue encontrando. nginx las sirve con no-cache.
@@ -50,7 +50,7 @@ const STEPS: Step[] = [
       'En la ventana del movimiento, pulsa el botón de la etiqueta (arriba a la derecha) para poner o quitar etiquetas.',
       'A veces un mismo Bizum paga dos cosas (tu parte del regalo y de la bolera, por ejemplo). Ponle las dos etiquetas: en «Reparto entre etiquetas» ves lo que cuenta en cada una.',
       'Si el movimiento tiene categoría múltiple, cada etiqueta toma uno de sus tipos: tócalo para cambiarlo.',
-      'También puedes escribir el % a mano. «Repartir solo» lo deja como estaba.',
+      'También puedes escribir a mano el % o la cantidad exacta en euros que va a cada etiqueta. «Repartir solo» lo deja como estaba.',
     ],
   },
   {

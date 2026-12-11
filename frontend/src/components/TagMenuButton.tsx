@@ -5,23 +5,23 @@ import { byNearest, createTag, getTags, tagColor, type Tag } from '../api/tags'
 import type { MovementSplit, TagShare } from '../api/movements'
 import type { MovementType } from '../api/movementTypes'
 import { computeTagShares } from '../utils/tagShares'
-import { useCurrency } from '../hooks/useCurrency'
 import { TagChip } from './TagPicker'
 
 const pctText = (f: number) => String(Math.round(f * 1000) / 10).replace('.', ',')
 
-/** Porcentaje a mano: se guarda al salir del campo o con Intro; vacío = repartir solo. */
-function PercentInput({ value, placeholder, onCommit }: {
+/** Porcentaje o cantidad a mano: se guarda al salir del campo o con Intro; vacío = repartir solo. */
+function NumberInput({ value, placeholder, onCommit, max, suffix, width = 'w-16' }: {
   value: number | null; placeholder: string; onCommit: (v: number | null) => void
+  max: number; suffix: string; width?: string
 }) {
-  const show = (v: number | null) => v == null ? '' : String(v).replace('.', ',')
+  const show = (v: number | null) => v == null ? '' : (suffix === '€' ? v.toFixed(2) : String(v)).replace('.', ',')
   const [text, setText] = useState(show(value))
   // Si el valor cambia desde fuera (guardado, «Repartir solo»), el campo lo sigue
   const [last, setLast] = useState(value)
   if (value !== last) { setLast(value); setText(show(value)) }
   const commit = () => {
     const t = text.trim().replace(',', '.')
-    const n = t === '' ? null : Math.min(100, Math.max(0, parseFloat(t)))
+    const n = t === '' ? null : Math.round(Math.min(max, Math.max(0, parseFloat(t))) * 100) / 100
     if (n !== null && Number.isNaN(n)) { setText(show(value)); return }
     if (n !== value) onCommit(n)
   }
@@ -30,8 +30,8 @@ function PercentInput({ value, placeholder, onCommit }: {
       <input value={text} inputMode="decimal" placeholder={placeholder}
         onChange={e => setText(e.target.value)} onBlur={commit}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit() } }}
-        className="w-16 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md pl-1.5 pr-5 py-0.5 text-xs text-right tabular-nums text-gray-800 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-600" />
-      <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-400 pointer-events-none">%</span>
+        className={`${width} bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md pl-1.5 pr-5 py-0.5 text-xs text-right tabular-nums text-gray-800 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-600`} />
+      <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-400 pointer-events-none">{suffix}</span>
     </span>
   )
 }
@@ -50,8 +50,7 @@ export function TagSharesEditor({ tagIds, tags, shares, onChange, splits, amount
   amount?: number
   types?: MovementType[]
 }) {
-  const { fmt } = useCurrency()
-  const rows = computeTagShares(tagIds, shares, splits)
+  const rows = computeTagShares(tagIds, shares, splits, amount)
   const byId = new Map(tags.map(t => [t.id, t]))
   const typeName = new Map((types ?? []).map(t => [t.id, t.name]))
   const splitTypes = splits && splits.length > 1 ? [...new Set(splits.map(s => s.movement_type_id))] : []
@@ -78,12 +77,12 @@ export function TagSharesEditor({ tagIds, tags, shares, onChange, splits, amount
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tagColor(tag) }} />
               <span className="flex-1 min-w-0 truncate text-sm text-gray-700 dark:text-gray-200">{tag.name}</span>
-              <PercentInput value={r.percent} placeholder={pctText(r.fraction)}
+              <NumberInput value={r.percent} placeholder={pctText(r.fraction)} max={100} suffix="%"
                 onCommit={v => set(r.tag_id, v == null ? {} : { percent: v })} />
               {amount != null && (
-                <span className="w-16 text-right text-xs font-mono tabular-nums text-gray-500 dark:text-gray-400 shrink-0">
-                  {fmt(Math.abs(amount) * r.fraction)}
-                </span>
+                <NumberInput value={r.amount} max={Math.abs(amount)} suffix="€" width="w-20"
+                  placeholder={(Math.round(Math.abs(amount) * r.fraction * 100) / 100).toFixed(2).replace('.', ',')}
+                  onCommit={v => set(r.tag_id, v == null ? {} : { amount: v })} />
               )}
             </div>
             {splitTypes.length > 1 && (

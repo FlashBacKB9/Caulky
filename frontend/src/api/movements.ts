@@ -25,6 +25,8 @@ export interface TagShare {
   tag_id: number
   /** Porcentaje elegido a mano. */
   percent?: number | null
+  /** Cantidad exacta en euros (en positivo) elegida a mano. */
+  amount?: number | null
   /** Tipo de la categoría múltiple que le toca (elegido o puesto solo). */
   movement_type_id?: number | null
   /** Lo que cuenta en la etiqueta (0–1); solo en lo que devuelve el servidor. */
