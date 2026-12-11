@@ -47,3 +47,25 @@ async def set_preference(
         pref.value = body.value
     await db.commit()
     return {"key": key, "value": body.value}
+
+
+@router.post("/once/{key}")
+async def claim_once(
+    key: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_active_user),
+):
+    """Algo que se enseña una sola vez por usuario (p. ej. las novedades tras actualizar).
+
+    La primera llamada lo apunta y devuelve `first: true`; las siguientes, desde cualquier
+    navegador o móvil, `first: false`. Se apunta al pedirlo, no al cerrarlo, para que otro
+    dispositivo abierto después ya no lo enseñe."""
+    pref_key = f"once:{key}"[:200]
+    exists = (await db.execute(
+        select(UserPreference.id).where(UserPreference.user_id == user.id, UserPreference.key == pref_key)
+    )).first()
+    if exists:
+        return {"first": False}
+    db.add(UserPreference(user_id=user.id, key=pref_key, value="1"))
+    await db.commit()
+    return {"first": True}

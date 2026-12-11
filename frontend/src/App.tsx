@@ -4,6 +4,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { Menu, Wallet } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import BudgetAlerts from './components/BudgetAlerts'
+import WhatsNew from './components/WhatsNew'
 import TopNav from './components/TopNav'
 import Dashboard from './pages/Dashboard'
 import Movements from './pages/Movements'
@@ -152,7 +153,8 @@ function Layout() {
     applySkinCSS(skin?.css)
   }, [skin?.id])
 
-  const layout = skin?.layout === 'topnav' ? <TopNavLayout /> : <SidebarLayout />
+  // Novedades tras actualizar: una sola vez por usuario (lo apunta el servidor)
+  const layout = <>{skin?.layout === 'topnav' ? <TopNavLayout /> : <SidebarLayout />}<WhatsNew /></>
   if (!offlineEnabled) return layout
   // APK: aviso de sin conexión y revisión de cambios pendientes encima de todo
   return (

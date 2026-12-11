@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { updateMovement, deleteMovement, createMovement, getMovement, getCreditLink, type Movement, type MovementHucha, type MovementSplit } from '../api/movements'
+import { updateMovement, deleteMovement, createMovement, getMovement, getCreditLink, type Movement, type MovementHucha, type MovementSplit, type TagShare } from '../api/movements'
 import { HuchaSplitField } from './HuchaSplit'
 import { poolForType } from '../utils/huchas'
 import SplitCategoryModal, { SplitSummary } from './SplitCategoryModal'
@@ -8,6 +8,7 @@ import { MULTI_TYPE, mainSplitType } from '../utils/splits'
 import { type MovementType } from '../api/movementTypes'
 import FileUpload from './FileUpload'
 import TagMenuButton from './TagMenuButton'
+import { manualShares } from '../utils/tagShares'
 import { TagPanel } from './TagsView'
 import { X, Trash2, Copy, ArrowLeft, CreditCard, ChevronRight } from 'lucide-react'
 import { useSharedMovements } from '../hooks/useSharedMovements'
@@ -188,17 +189,25 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
 
   // Etiquetas: se guardan al momento desde la cabecera, sin esperar a «Guardar»
   const [tagIds, setTagIds] = useState<number[]>(movement.tag_ids ?? [])
+  // Reparto entre etiquetas (lo elegido a mano); también se guarda al momento
+  const [tagShares, setTagShares] = useState<TagShare[]>(() => manualShares(movement.tag_ids ?? [], movement.tag_shares))
   const [tagPanel, setTagPanel] = useState<number | null>(null)
   const tagMut = useMutation({
-    mutationFn: (ids: number[]) => updateMovement(movement.id, { tag_ids: ids }),
+    mutationFn: (data: { tag_ids?: number[]; tag_shares?: TagShare[] }) => updateMovement(movement.id, data),
     onSuccess: mv => {
       setTagIds(mv.tag_ids ?? [])
+      setTagShares(manualShares(mv.tag_ids ?? [], mv.tag_shares))
       qc.invalidateQueries({ queryKey: ['movements'], refetchType: 'all' })
       qc.invalidateQueries({ queryKey: ['tags'] })
     },
-    onError: () => setTagIds(movement.tag_ids ?? []),
+    onError: (e: { response?: { data?: { detail?: string } } }) => {
+      setTagIds(movement.tag_ids ?? [])
+      setTagShares(manualShares(movement.tag_ids ?? [], movement.tag_shares))
+      if (typeof e.response?.data?.detail === 'string') alert(e.response.data.detail)
+    },
   })
-  const changeTags = (ids: number[]) => { setTagIds(ids); tagMut.mutate(ids) }
+  const changeTags = (ids: number[]) => { setTagIds(ids); tagMut.mutate({ tag_ids: ids }) }
+  const changeTagShares = (sh: TagShare[]) => { setTagShares(sh); tagMut.mutate({ tag_shares: sh }) }
 
   const selType = isSplit ? undefined : types.find(t => String(t.id) === draft.movement_type_id)
 
@@ -262,7 +271,9 @@ function MovementDetailBody({ movement, types, onClose, onBack, onOpen }: {
             <h2 className="text-base font-semibold text-gray-800 dark:text-white truncate">{t('detail.title')}</h2>
           </div>
           <div className="flex items-center justify-end gap-1 min-w-0">
-            <TagMenuButton value={tagIds} onChange={changeTags} onOpenTag={tg => setTagPanel(tg.id)} />
+            <TagMenuButton value={tagIds} onChange={changeTags} onOpenTag={tg => setTagPanel(tg.id)}
+              shares={tagShares} onSharesChange={changeTagShares}
+              splits={movement.splits} amount={movement.money} types={types} />
             <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-400 hover:text-gray-600 shrink-0">
               <X className="w-4 h-4" />
             </button>

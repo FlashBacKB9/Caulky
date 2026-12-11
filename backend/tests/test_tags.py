@@ -161,3 +161,73 @@ async def test_nearest_date(db, user):
     by_name = {t.name: t for t in await list_tags(db, user)}
     assert by_name["Próxima"].nearest_days == 3 and by_name["Próxima"].nearest_date == str(today + timedelta(days=3))
     assert by_name["Lejana"].nearest_days == 200
+
+
+async def _two_types(db, user):
+    rh = await _setup(db, user)
+    ocio = IncomeExpenseGroup(name="Ocio", color="#000", user_id=user.id)
+    db.add(ocio)
+    await db.flush()
+    bolos = MovementType(name="Otros Entretenimiento", category="Ocio", income_expense_group_id=ocio.id, user_id=user.id)
+    db.add(bolos)
+    await db.commit()
+    return rh, bolos
+
+
+async def test_tag_shares_follow_split_types(db, user):
+    """Bizum de 28 (22 regalo + 6 bolos) con dos etiquetas: a cada una le toca su tipo."""
+    rh, bolos = await _two_types(db, user)
+    regalo = await create_tag(TagCreate(name="Regalo Galindo"), db, user)
+    tbolos = await create_tag(TagCreate(name="Bolos"), db, user)
+    from app.schemas.movement import MovementSplitIn
+    mv = await create_movement(MovementCreate(
+        name="Bizum Ivan", money=-28, date=date(2026, 12, 8), movement_type_id=rh.id,
+        splits=[MovementSplitIn(movement_type_id=rh.id, money=-22), MovementSplitIn(movement_type_id=bolos.id, money=-6)],
+        tag_ids=[regalo.id, tbolos.id]), db, user)
+    shares = {s.tag_id: s for s in mv.tag_shares}
+    assert shares[regalo.id].fraction == pytest.approx(22 / 28) and shares[regalo.id].auto
+    assert shares[regalo.id].movement_type_id == rh.id
+    assert shares[tbolos.id].fraction == pytest.approx(6 / 28)
+
+    # Elegir el tipo al revés y luego un porcentaje a mano
+    mv = await update_movement(mv.id, MovementUpdate(tag_shares=[
+        {"tag_id": regalo.id, "movement_type_id": bolos.id}, {"tag_id": tbolos.id}]), db, user)
+    shares = {s.tag_id: s for s in mv.tag_shares}
+    assert shares[regalo.id].fraction == pytest.approx(6 / 28) and not shares[regalo.id].auto
+    assert shares[tbolos.id].fraction == pytest.approx(22 / 28) and shares[tbolos.id].auto
+    mv = await update_movement(mv.id, MovementUpdate(tag_shares=[
+        {"tag_id": regalo.id, "percent": 75}, {"tag_id": tbolos.id}]), db, user)
+    shares = {s.tag_id: s for s in mv.tag_shares}
+    assert shares[regalo.id].fraction == pytest.approx(0.75) and shares[regalo.id].percent == 75
+    assert shares[tbolos.id].fraction == pytest.approx(0.25)
+
+    # Poner tag_ids después no borra lo elegido
+    mv = await update_movement(mv.id, MovementUpdate(name="Bizum Ivan (regalo + bolos)"), db, user)
+    assert {s.tag_id: s.percent for s in mv.tag_shares}[regalo.id] == 75
+
+
+async def test_tag_balance_uses_shares(db, user):
+    rh, bolos = await _two_types(db, user)
+    regalo = await create_tag(TagCreate(name="Regalo"), db, user)
+    tbolos = await create_tag(TagCreate(name="Bolos"), db, user)
+    from app.schemas.movement import MovementSplitIn
+    await create_movement(MovementCreate(
+        name="Bizum Ivan", money=-28, date=date(2026, 12, 8), movement_type_id=rh.id,
+        splits=[MovementSplitIn(movement_type_id=rh.id, money=-22), MovementSplitIn(movement_type_id=bolos.id, money=-6)],
+        tag_ids=[regalo.id, tbolos.id]), db, user)
+    # Sin categoría múltiple: a partes iguales
+    await create_movement(_mv(rh, "Cena", 10, [regalo.id, tbolos.id]), db, user)
+    by = {t.id: t for t in await list_tags(db, user)}
+    assert by[regalo.id].received == pytest.approx(22) and by[regalo.id].spent == pytest.approx(-5)
+    assert by[tbolos.id].received == pytest.approx(6) and by[tbolos.id].spent == pytest.approx(-5)
+
+
+async def test_tag_shares_validation(db, user):
+    rh, bolos = await _two_types(db, user)
+    a = await create_tag(TagCreate(name="A"), db, user)
+    b = await create_tag(TagCreate(name="B"), db, user)
+    mv = await create_movement(_mv(rh, "Cena", 10, [a.id, b.id]), db, user)
+    with pytest.raises(HTTPException):
+        await update_movement(mv.id, MovementUpdate(tag_shares=[{"tag_id": a.id, "percent": 80}, {"tag_id": b.id, "percent": 40}]), db, user)
+    with pytest.raises(HTTPException):   # sin categoría múltiple no se elige tipo
+        await update_movement(mv.id, MovementUpdate(tag_shares=[{"tag_id": a.id, "movement_type_id": rh.id}]), db, user)
