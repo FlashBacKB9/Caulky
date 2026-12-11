@@ -1,12 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react'
 import api from '../api/client'
-import tagsParaQue from '../assets/novedades/tags-0-para-que.png'
-import tagsReparto from '../assets/novedades/tags-1-reparto.png'
-import tagsVista from '../assets/novedades/tags-2-vista.png'
-import autoBorradores from '../assets/novedades/auto-1-borradores.png'
-import autoConfirmar from '../assets/novedades/auto-2-confirmar.png'
-import autoAvisos from '../assets/novedades/auto-3-avisos.png'
 
 /**
  * Novedades tras actualizar: un paso a paso con capturas que sale una sola vez por usuario.
@@ -14,7 +8,17 @@ import autoAvisos from '../assets/novedades/auto-3-avisos.png'
  * a salir ni en este navegador ni en otro, ni en el móvil. Para unas novedades nuevas basta con
  * cambiar `TOUR_ID` y los pasos.
  */
-const TOUR_ID = 'novedades-2026-12-etiquetas-gastos-automaticos'
+const TOUR_ID = 'novedades-2026-12-etiquetas-gastos-automaticos-v2'
+
+// Capturas en public/novedades con nombre fijo (sin hash): si se redespliega con la página
+// abierta, una versión anterior de la app las sigue encontrando. nginx las sirve con no-cache.
+const img = (name: string) => `${import.meta.env.BASE_URL}novedades/${name}.png`
+const tagsParaQue = img('tags-0-para-que')
+const tagsReparto = img('tags-1-reparto')
+const tagsVista = img('tags-2-vista')
+const autoBorradores = img('auto-1-borradores')
+const autoConfirmar = img('auto-2-confirmar')
+const autoAvisos = img('auto-3-avisos')
 
 interface Step {
   section: string
