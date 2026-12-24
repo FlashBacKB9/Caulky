@@ -4,6 +4,14 @@ All notable changes to Caulky are documented here.
 
 ---
 
+## [Unreleased] — dev
+
+### 🐛 Fixed
+- Dark mode: dropdowns (type, account…) were unreadable inside the Hermes desktop client
+  (WebKitGTK). They now look the same in every browser engine
+
+---
+
 ## [v1.9.5] — 2026-12-24
 
 ### 🔒 Security
