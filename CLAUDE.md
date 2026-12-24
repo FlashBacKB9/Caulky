@@ -41,6 +41,15 @@ cd android && JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" ./gradlew 
   `Widgets.java` los pinta según el tamaño. Colores en Ajustes → Widgets (solo APK).
 - Acerca de → Almacenamiento local (solo APK): conexión, servidor, espacio, sincronizar.
 
+## Seguridad
+
+- **Demo:** `POST /api/demo/setup` es público a propósito: cualquiera puede entrar con esa cuenta.
+  Por eso nada que solo pida sesión puede dar acceso al servidor.
+- **Sesiones:** `auth/sessions.py`, tabla `auth_sessions` (solo la huella). 7 días sin uso, 30 máximo.
+- **Claves de IA:** al guardar una preferencia, `stored_value(clave, valor)` (`services/secret_crypto.py`).
+- **Subidas:** `read_limited(file)`; `services/safe_response.py` decide qué se puede abrir en el navegador.
+- **CI** (`ci.yml`): tests, build, Bandit, pip-audit y npm audit en cada push, y un arranque completo con Docker y PostgreSQL.
+
 ## Historial de actividad y deshacer
 
 - `app/services/audit.py` escucha la `Session` de SQLAlchemy y guarda en `audit_logs` la fila

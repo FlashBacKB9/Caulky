@@ -12,6 +12,8 @@ from app.database import AsyncSessionLocal, engine, get_db
 from app.models.app_setting import AppSetting
 from app.models.audit_log import AuditLog
 from app.auth.login_guard import LoginGuardMiddleware
+from app.services.safe_response import SafeResponseMiddleware
+from app.services.secret_crypto import encrypt_existing
 from app.services.admin import ensure_admin, registration_open
 
 
@@ -23,6 +25,9 @@ async def lifespan(_app: FastAPI):
     # Instalaciones anteriores no tenían administrador: se nombra al primer usuario real
     async with AsyncSessionLocal() as db:
         await ensure_admin(db)
+    # Claves de IA guardadas en claro por versiones anteriores
+    async with AsyncSessionLocal() as db:
+        await encrypt_existing(db)
     # Historial: los datos para deshacer se guardan 90 días
     from app.services.audit import purge_old
     try:
@@ -85,6 +90,7 @@ class ApiKeyScopeMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(NoCacheMiddleware)
+app.add_middleware(SafeResponseMiddleware)
 app.add_middleware(ApiKeyScopeMiddleware)
 app.add_middleware(LoginGuardMiddleware)
 app.add_middleware(

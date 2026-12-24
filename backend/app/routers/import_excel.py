@@ -20,6 +20,7 @@ from app.models.income_expense_group import IncomeExpenseGroup
 from app.models.account import Account
 from app.auth.setup import current_active_user
 from app.models.user import User
+from app.routers.files import read_limited
 from app.services.ownership import ensure_owned
 
 router = APIRouter(prefix="/import", tags=["import"])
@@ -62,7 +63,7 @@ async def parse_excel(file: UploadFile = File(...), user: User = Depends(current
     # El usuario va en el nombre: solo quien subió el archivo puede importarlo
     temp_path = TEMP_DIR / f"{user.id}_{session_id}{ext}"
 
-    content = await file.read()
+    content = await read_limited(file)
     with open(temp_path, "wb") as f:
         f.write(content)
 

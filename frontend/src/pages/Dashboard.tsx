@@ -878,6 +878,22 @@ function DashboardCustomChart({ def, apiGroups, types, accounts, height, period,
   const typeById    = useMemo(() => Object.fromEntries(types.map(t => [t.id, t])), [types])
   const accountById = useMemo(() => Object.fromEntries(accounts.map(a => [a.id, a])), [accounts])
 
+  const movements = useMemo(() => {
+    let mvs = allMovements
+    if (period === 'month') {
+      const ym = `${curYear}-${String(curMonth + 1).padStart(2, '0')}`
+      mvs = mvs.filter(m => m.date.startsWith(ym))
+    } else if (fetchYear === null) {
+      mvs = mvs.filter(m => m.date.startsWith(String(curYear)))
+    }
+    const f = applyAdvancedFilter(countable(mvs, def.filter), def.filter, typeToGroup)
+    return def.sign === 'all' ? f : f.filter(mv => mv.dinero !== 0 && isIncomeMv(mv, typeToGroup, groupById) === (def.sign === 'income'))
+  }, [allMovements, period, fetchYear, def, typeToGroup, groupById, curYear, curMonth])
+
+  const { data: rawChartData, series } = useMemo(
+    () => computeChartData(def, movements, typeToGroup, groupById, typeById, accountById, t, MONTHS_SHORT),
+    [def, movements, typeToGroup, groupById, typeById, accountById]
+  )
   // Account-sourced: show current balances as donut/bar
   if (def.dataSource === 'accounts') {
     const data = accounts
@@ -898,22 +914,6 @@ function DashboardCustomChart({ def, apiGroups, types, accounts, height, period,
     )
   }
 
-  const movements = useMemo(() => {
-    let mvs = allMovements
-    if (period === 'month') {
-      const ym = `${curYear}-${String(curMonth + 1).padStart(2, '0')}`
-      mvs = mvs.filter(m => m.date.startsWith(ym))
-    } else if (fetchYear === null) {
-      mvs = mvs.filter(m => m.date.startsWith(String(curYear)))
-    }
-    const f = applyAdvancedFilter(countable(mvs, def.filter), def.filter, typeToGroup)
-    return def.sign === 'all' ? f : f.filter(mv => mv.dinero !== 0 && isIncomeMv(mv, typeToGroup, groupById) === (def.sign === 'income'))
-  }, [allMovements, period, fetchYear, def, typeToGroup, groupById, curYear, curMonth])
-
-  const { data: rawChartData, series } = useMemo(
-    () => computeChartData(def, movements, typeToGroup, groupById, typeById, accountById, t, MONTHS_SHORT),
-    [def, movements, typeToGroup, groupById, typeById, accountById]
-  )
   const chartData = applyCumulative(rawChartData, series)
   const keepSign  = keepsSign(def)
 

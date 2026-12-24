@@ -17,8 +17,12 @@ interface ChangelogEntry { version: string; date: string; items: { type: 'feat' 
 
 const CHANGELOG: ChangelogEntry[] = [
   {
-    version: 'v1.9.5', date: 'Octubre 2026',
+    version: 'v1.9.5', date: 'Diciembre 2026',
     items: [
+      { type: 'fix',     text: 'Seguridad: hasta la v1.9.4 cualquier usuario con sesión, también el de pruebas, podía abrir la terminal del Consultor IA en el servidor. Ya no existe: conviene actualizar' },
+      { type: 'improve', text: 'Seguridad: cerrar sesión anula de verdad la sesión, cambiar la contraseña cierra las demás y caducan a los 7 días sin usarse. Tras actualizar hay que volver a entrar una vez' },
+      { type: 'improve', text: 'Seguridad: las contraseñas nuevas piden 12 caracteres, y las claves de IA se guardan cifradas, no vuelven al navegador ni van en las copias de seguridad' },
+      { type: 'improve', text: 'Seguridad: los ficheros subidos que un navegador podría ejecutar se descargan en vez de abrirse, con un máximo de 25 MB por fichero' },
       { type: 'feat',    text: 'Etiquetas con reparto: si un movimiento lleva varias etiquetas, cada una cuenta solo su parte (en la vista por etiqueta y en su balance). Por defecto cada etiqueta toma un tipo de la categoría múltiple o se reparte a partes iguales; en el menú de la etiqueta se elige con un toque qué tipo es de cada una o se escribe el % o la cantidad exacta en euros' },
       { type: 'feat',    text: 'Novedades: la primera vez que abres Caulky tras actualizar sale un paso a paso con capturas de lo nuevo, una sola vez (aunque lo abras luego en otro navegador o en el móvil)' },
       { type: 'feat',    text: 'Etiquetas en los movimientos («Seguro coche», «Cumple David 2026»…): se ponen con el botón de la etiqueta arriba en la ventana del movimiento (la lista sale con las de fecha más cercana a hoy arriba; escribe y pulsa Intro para crear una) y, pulsando una etiqueta ahí, se abre a la derecha su resumen con sus gastos e ingresos; o a varios a la vez desde la tabla («Poner etiqueta» / «Quitar etiqueta»). Salen junto al nombre y se pueden filtrar (filtro «Etiqueta», también en Gráficos). El botón de la etiqueta, junto al de ordenar, agrupa los movimientos por etiqueta, de la más reciente a la más antigua: cada una con lo gastado, lo recaudado, lo pendiente de cobrar (y de quién) y lo que te cuesta, y sus gastos e ingresos en dos columnas' },

@@ -4,6 +4,34 @@ All notable changes to Caulky are documented here.
 
 ---
 
+## [v1.9.5] — 2026-12-24
+
+### 🔒 Security
+- **Update recommended.** Up to v1.9.4 any signed-in user, including the public demo one, could
+  open the AI terminal on the server. The terminal is gone
+- Sessions are stored on the server: signing out invalidates the cookie, changing the password
+  closes the other sessions, and they expire after 7 days unused (30 at most). Everyone has to
+  sign in again once after updating
+- New passwords need at least 12 characters, and changing the password or email asks for the
+  current one
+- AI keys (Gemini, Mistral) are encrypted, never sent back to the browser and left out of backups
+- Uploaded files that a browser could run (HTML, SVG…) are always downloaded; 25 MB per file
+- CORS is closed by default (`CORS_ORIGINS`), and an empty `SECRET_KEY` is replaced by a generated one
+- Tests and security checks on every push to `main` and `dev`
+
+### ✨ Added
+- Tags on movements, with a view grouped by tag and a split between several tags
+- Expenses created automatically from the phone's payment notifications, as drafts
+- Several categories per movement, and savings split between piggy banks
+- Android app with offline use and widgets
+- Undo from the activity history, and daily database backups that can be restored from Settings
+
+### 🐛 Fixed
+- Charts: refunds, "doesn't count" movements and account balances are computed as elsewhere
+- Dashboard: two hooks ran conditionally in custom charts
+
+---
+
 ## [v1.9.4] — 2026-10-08
 
 ### ✨ Added

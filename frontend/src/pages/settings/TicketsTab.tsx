@@ -106,23 +106,27 @@ function TicketsSection() {
   const [apiKeys, setApiKeys] = useState<Record<string, string>>({ gemini_api_key: '', mistral_api_key: '' })
   const [apiKeySaving, setApiKeySaving] = useState<Record<string, boolean>>({})
   const [apiKeySaved, setApiKeySaved]   = useState<Record<string, boolean>>({})
+  // El servidor no devuelve la clave, solo si está puesta
+  const [keySet, setKeySet] = useState<Record<string, boolean>>({})
   const [showKey, setShowKey] = useState<Record<string, boolean>>({})
   // Bumped when the Gemini key is saved so the model list reloads for the new key
   const [geminiKeyVersion, setGeminiKeyVersion] = useState(0)
 
   useEffect(() => {
     getAllPreferences().then(prefs => {
-      setApiKeys({
-        gemini_api_key:  prefs['gemini_api_key']  ?? '',
-        mistral_api_key: prefs['mistral_api_key'] ?? '',
+      setKeySet({
+        gemini_api_key:  !!prefs['gemini_api_key'],
+        mistral_api_key: !!prefs['mistral_api_key'],
       })
     }).catch(() => {})
   }, [])
 
-  const saveApiKey = async (key: string) => {
+  const saveApiKey = async (key: string, value = apiKeys[key].trim()) => {
     setApiKeySaving(p => ({ ...p, [key]: true }))
     try {
-      await setPreference(key, apiKeys[key])
+      await setPreference(key, value)
+      setKeySet(p => ({ ...p, [key]: !!value }))
+      setApiKeys(p => ({ ...p, [key]: '' }))
       setApiKeySaved(p => ({ ...p, [key]: true }))
       if (key === 'gemini_api_key') setGeminiKeyVersion(v => v + 1)
       setTimeout(() => setApiKeySaved(p => ({ ...p, [key]: false })), 2500)
@@ -153,10 +157,10 @@ function TicketsSection() {
                 <input
                   type={showKey[key] ? 'text' : 'password'}
                   className="w-full text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 pr-8 outline-none focus:border-blue-400 text-gray-700 dark:text-gray-300 font-mono"
-                  placeholder={`Pega tu ${label}…`}
+                  placeholder={keySet[key] ? 'Guardada · pega otra para cambiarla' : `Pega tu ${label}…`}
                   value={apiKeys[key]}
                   onChange={e => setApiKeys(p => ({ ...p, [key]: e.target.value }))}
-                  onKeyDown={e => { if (e.key === 'Enter') saveApiKey(key) }}
+                  onKeyDown={e => { if (e.key === 'Enter' && apiKeys[key].trim()) saveApiKey(key) }}
                 />
                 <button
                   type="button"
@@ -168,12 +172,21 @@ function TicketsSection() {
               </div>
               <button
                 onClick={() => saveApiKey(key)}
-                disabled={apiKeySaving[key]}
+                disabled={apiKeySaving[key] || !apiKeys[key].trim()}
                 className="flex items-center gap-1 px-3 py-2 text-xs rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-100 disabled:opacity-40 transition-colors shrink-0"
               >
                 {apiKeySaved[key] ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Check className="w-3.5 h-3.5" />}
                 {apiKeySaved[key] ? 'Guardada' : 'Guardar'}
               </button>
+              {keySet[key] && (
+                <button
+                  onClick={() => saveApiKey(key, '')}
+                  disabled={apiKeySaving[key]}
+                  className="px-3 py-2 text-xs rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 transition-colors shrink-0"
+                >
+                  Quitar
+                </button>
+              )}
             </div>
             <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">{hint}</p>
             {key === 'gemini_api_key' && <GeminiModelPicker keyVersion={geminiKeyVersion} />}

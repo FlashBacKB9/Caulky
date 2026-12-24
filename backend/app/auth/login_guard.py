@@ -16,10 +16,12 @@ client_ip: ContextVar[str] = ContextVar("client_ip", default="?")
 
 LOGIN_PATH = "/api/auth/login"
 REGISTER_PATH = "/api/auth/register"
+ACCOUNT_PATH = "/api/users/me"   # cambiar la contraseña pide la actual: tampoco se prueba sin límite
 # ruta → (intentos permitidos, ventana en segundos, contar solo los fallidos)
 LIMITS = {
     LOGIN_PATH: (5, 60, True),
     REGISTER_PATH: (5, 600, False),
+    ACCOUNT_PATH: (5, 60, True),
 }
 
 
@@ -42,7 +44,7 @@ class LoginGuardMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         ip = request_ip(request)
         client_ip.set(ip)
-        limit = LIMITS.get(request.url.path) if request.method == "POST" else None
+        limit = LIMITS.get(request.url.path) if request.method in ("POST", "PATCH") else None
         if limit is None:
             return await call_next(request)
 

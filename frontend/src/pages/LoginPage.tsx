@@ -91,6 +91,7 @@ export default function LoginPage() {
       else if (status === 429) setError(t('auth.errorTooMany'))
       else if (mode === 'register' && status === 403) setError(t('auth.registrationClosed'))
       else if (detail === 'LOGIN_BAD_CREDENTIALS') setError(t('auth.errorCredentials'))
+      else if (detail?.code === 'REGISTER_INVALID_PASSWORD') setError(t('auth.errorShortPassword'))
       else if (detail === 'REGISTER_USER_ALREADY_EXISTS') setError(t('auth.errorExists'))
       else if (mode === 'register') setError(t('auth.errorRegister'))
       else setError(t('auth.errorLogin'))
@@ -190,7 +191,7 @@ export default function LoginPage() {
                 type={showPwd ? 'text' : 'password'}
                 placeholder={t('auth.password')}
                 required
-                minLength={8}
+                minLength={mode === 'register' ? 12 : undefined}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 className={IN + ' pr-10'}

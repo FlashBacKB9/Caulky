@@ -104,8 +104,9 @@ services:
     environment:
       # Las variables de environment: sobreescriben las de env_file:
       DATABASE_URL: postgresql+asyncpg://spendly:spendly@db:5432/spendly
-      CORS_ORIGINS: "*"
-      SECRET_KEY: ${SECRET_KEY}
+      # La web no necesita ninguno; http://localhost es el origen de la APK
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
+      SECRET_KEY: ${SECRET_KEY:-}
       COOKIE_SECURE: "false"
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # Volver a una copia de la base: el proceso sale tras pedirlo y Docker lo levanta

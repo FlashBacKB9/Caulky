@@ -15,6 +15,16 @@ UPLOAD_DIR = os.environ.get("CAULKY_UPLOADS_DIR") or os.path.join(
 )
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+MAX_FILE_BYTES = 25 * 1024 * 1024
+
+
+async def read_limited(file: UploadFile) -> bytes:
+    content = await file.read(MAX_FILE_BYTES + 1)
+    if len(content) > MAX_FILE_BYTES:
+        raise HTTPException(413, f"Fichero demasiado grande (máx {MAX_FILE_BYTES // (1024 * 1024)} MB)")
+    return content
+
+
 router = APIRouter(prefix="/movements", tags=["files"])
 
 
@@ -34,7 +44,7 @@ async def upload_files(
         ext = os.path.splitext(file.filename or "")[1]
         unique_name = f"{uuid.uuid4().hex}{ext}"
         dest = os.path.join(UPLOAD_DIR, unique_name)
-        content = await file.read()
+        content = await read_limited(file)
         with open(dest, "wb") as f:
             f.write(content)
         record = MovementFile(

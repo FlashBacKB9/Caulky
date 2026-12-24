@@ -78,8 +78,8 @@ The backend reads these from environment (or a `backend/.env` file in developmen
 | Variable | Default | Description |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://postgres:spendly@localhost:5432/spendly` | PostgreSQL connection string |
-| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed origins (`*` in docker-compose) |
-| `SECRET_KEY` | *(auto-generated)* | JWT signing secret. Generated automatically on first start and persisted in `backend/.secret_key`. Override with a fixed value in production if needed. |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed origins (`http://localhost`, the Android app, in docker-compose) |
+| `SECRET_KEY` | *(auto-generated)* | Encrypts the stored AI keys. If empty, it is generated on first start and kept in the uploads folder (`.secret_key`). |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
 
 ---

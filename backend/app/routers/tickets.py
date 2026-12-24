@@ -14,6 +14,7 @@ from app.models.ticket import Ticket
 from app.models.item_category_rule import ItemCategoryRule
 from app.models.movement import Movement as MovementModel
 from app.models.movement_file import MovementFile
+from app.routers.files import read_limited
 from app.services.splits import apply_splits
 from app.schemas.ticket import TicketRead
 from app.auth.setup import current_active_user
@@ -1045,7 +1046,7 @@ async def analyze_ticket(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_active_user),
 ):
-    content = await file.read()
+    content = await read_limited(file)
     ext = os.path.splitext(file.filename or "ticket")[1] or ".jpg"
     filename = f"{uuid.uuid4().hex}{ext}"
     dest = os.path.join(UPLOAD_DIR, filename)

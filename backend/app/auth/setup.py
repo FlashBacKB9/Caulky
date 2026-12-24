@@ -1,29 +1,26 @@
 import uuid
 from fastapi import Depends, Request
 from fastapi_users import FastAPIUsers
-from fastapi_users.authentication import AuthenticationBackend, CookieTransport, JWTStrategy
+from fastapi_users.authentication import AuthenticationBackend, CookieTransport
 from app.auth.manager import get_user_manager
+from app.auth.sessions import MAX_AGE, get_session_strategy
 from app.models.user import User
 from app.config import settings
 from app.auth.api_key import api_key_backend
 
 cookie_transport = CookieTransport(
     cookie_name="caulkyauth",
-    cookie_max_age=3600 * 24 * 30,
+    cookie_max_age=int(MAX_AGE.total_seconds()),
     cookie_httponly=True,
     cookie_secure=settings.COOKIE_SECURE,
     cookie_samesite="lax",
 )
 
 
-def get_jwt_strategy() -> JWTStrategy:
-    return JWTStrategy(secret=settings.SECRET_KEY, lifetime_seconds=3600 * 24 * 30)
-
-
 auth_backend = AuthenticationBackend(
     name="cookie",
     transport=cookie_transport,
-    get_strategy=get_jwt_strategy,
+    get_strategy=get_session_strategy,
 )
 
 fastapi_users = FastAPIUsers[User, uuid.UUID](

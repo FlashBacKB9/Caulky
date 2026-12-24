@@ -26,6 +26,7 @@ from app.models.movement_type import MovementType
 from app.models.real_account import RealAccount, real_account_accounts
 from app.models.template import MovementTemplate as TemplateModel
 from app.models.user_preference import UserPreference
+from app.services.secret_crypto import MASK, is_secret_key, stored_value
 from app.auth.setup import current_active_user, current_session_user
 from app.models.user import User
 
@@ -94,7 +95,7 @@ async def _fix_sequences(db: AsyncSession) -> None:
         ("real_accounts", "id"),
     ]:
         await db.execute(text(
-            f"SELECT setval(pg_get_serial_sequence('{table}', '{col}'), "
+            f"SELECT setval(pg_get_serial_sequence('{table}', '{col}'), "  # nosec B608 - tablas y columnas de la lista fija de arriba
             f"GREATEST(1, COALESCE((SELECT MAX({col}) FROM {table}), 1)))"
         ))
 
@@ -144,7 +145,7 @@ async def export_backup(db: AsyncSession = Depends(get_db), user: User = Depends
             "investment_funds":     [_clean(f) for f in inv_funds],
             "investment_purchases": [_clean(p) for p in inv_purchases],
             "templates":            [_clean(t) for t in tpls],
-            "preferences":          {p.key: p.value for p in prefs},
+            "preferences":          {p.key: p.value for p in prefs if not is_secret_key(p.key)},
             "real_accounts": [
                 {"name": r.name, "entity_name": r.entity_name, "account_number": r.account_number,
                  "color": r.color, "linked_account_ids": [a.id for a in r.linked_accounts]}
@@ -370,10 +371,16 @@ async def restore_backup(payload: RestorePayload, db: AsyncSession = Depends(get
             await db.flush()
 
         if payload.restore_preferences:
-            await db.execute(sa_delete(UserPreference).where(UserPreference.user_id == uid))
+            incoming = {k: v for k, v in (payload.db.get("preferences") or {}).items() if v != MASK}
+            current = (await db.execute(
+                select(UserPreference.id, UserPreference.key).where(UserPreference.user_id == uid)
+            )).all()
+            # La copia no lleva las claves de IA: las que ya hay se conservan
+            stale = [i for i, k in current if k in incoming or not is_secret_key(k)]
+            await db.execute(sa_delete(UserPreference).where(UserPreference.id.in_(stale)))
             await db.flush()
-            for key, value in (payload.db.get("preferences") or {}).items():
-                db.add(UserPreference(user_id=uid, key=key, value=value))
+            for key, value in incoming.items():
+                db.add(UserPreference(user_id=uid, key=key, value=stored_value(key, value)))
             await db.flush()
 
         await db.commit()
